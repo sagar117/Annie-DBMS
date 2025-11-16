@@ -241,6 +241,19 @@ async def bridge_ws(ws, path_arg: str = None):
                 print(f"[bridge_ws] Querying HMESReading for patient_id={patient_id} on date={today}")
                 print(f"[bridge_ws] Query result: {hmes_reading}")
 
+                # Log the patient_id and today values
+                print(f"[bridge_ws] Debug: patient_id={patient_id}, today={today}")
+
+                # Log the raw SQL query being executed
+                from sqlalchemy.dialects import sqlite
+                print("[bridge_ws] Raw SQL Query:", str(
+                    session.query(models.HMESReading)
+                    .filter(
+                        models.HMESReading.patient_id == patient_id,
+                        cast(models.HMESReading.readings_date, Date) == today
+                    ).statement.compile(dialect=sqlite.dialect())
+                ))
+
                 # Check for exceptions during JSON parsing
                 if isinstance(readings_data, str):
                     try:
@@ -602,24 +615,17 @@ async def bridge_ws(ws, path_arg: str = None):
                         try:
                             raw = bytes(message)
                             size = len(raw)
-                            chunk = base64.b64decode(raw)
-                            if media.get("track") == "inbound":
-                                inbuffer.extend(chunk)
-                            while len(inbuffer) >= BUFFER_SIZE:
-                                try:
-                                    await audio_queue.put(bytes(inbuffer[:BUFFER_SIZE]))
-                                except Exception:
-                                    pass
-                                del inbuffer[:BUFFER_SIZE]
+                            # print(f"[sts_receiver] received binary frame size={size} bytes; streamSid={streamsid}")
+                            payload_b64 = base64.b64encode(raw).decode("ascii")
+                            media_message = {
+                                "event": "media",
+                                "streamSid": streamsid or "",
+                                "media": {"payload": payload_b64},
+                            }
+                            await ws.send_text(json.dumps(media_message, separators=(",", ":")))
+                            print("[sts_receiver] forwarded to Twilio OK")
                         except Exception as e:
-                            print(f"[sts_receiver] Error processing binary frames: {e}")
-
-                        elif evt == "stop":
-                            persist_call_end_time_and_duration()
-                            break
-
-                        if should_hangup.is_set():
-                            break
+                            print("[sts_receiver] forward to Twilio failed:", e)
 
                 except Exception as e:
                     print("[sts_receiver] unexpected outer exception:", e)
