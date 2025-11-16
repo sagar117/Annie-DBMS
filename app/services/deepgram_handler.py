@@ -146,6 +146,8 @@ async def bridge_ws(ws, path_arg: str = None):
                     print(f"[bridge_ws] DB lookup: found call row id={call_id} agent={getattr(call_row, 'agent', None)}")
                     agent = getattr(call_row, "agent", None)
                     patient_id = getattr(call_row, "patient_id", None)  # Capture patient_id
+                    # Log the retrieved patient_id
+                    print(f"[bridge_ws] Retrieved patient_id: {patient_id}")
                     # Fetch patient + org for personalization
                     try:
                         if patient_id:
