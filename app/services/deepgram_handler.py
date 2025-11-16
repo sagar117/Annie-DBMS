@@ -232,9 +232,9 @@ async def bridge_ws(ws, path_arg: str = None):
                 from sqlalchemy.types import Date
 
                 # Updated to use the correct table name 'hmes_readings'
-                hmes_reading = session.query(models.hmes_readings).filter(
-                    models.hmes_readings.patient_id == patient_id,
-                    cast(models.hmes_readings.readings_date, Date) == today  # Cast readings_date to Date for comparison
+                hmes_reading = session.query(models.HMESReading).filter(
+                    models.HMESReading.patient_id == patient_id,
+                    cast(models.HMESReading.readings_date, Date) == today  # Cast readings_date to Date for comparison
                 ).first()
                 
                 # Log the query result for HMESReading
@@ -602,17 +602,22 @@ async def bridge_ws(ws, path_arg: str = None):
                         try:
                             raw = bytes(message)
                             size = len(raw)
-                            # print(f"[sts_receiver] received binary frame size={size} bytes; streamSid={streamsid}")
-                            payload_b64 = base64.b64encode(raw).decode("ascii")
-                            media_message = {
-                                "event": "media",
-                                "streamSid": streamsid or "",
-                                "media": {"payload": payload_b64},
-                            }
-                            await ws.send_text(json.dumps(media_message, separators=(",", ":")))
-                            print("[sts_receiver] forwarded to Twilio OK")
-                        except Exception as e:
-                            print("[sts_receiver] forward to Twilio failed:", e)
+                            chunk = base64.b64decode(raw)
+                            if media.get("track") == "inbound":
+                                inbuffer.extend(chunk)
+                            while len(inbuffer) >= BUFFER_SIZE:
+                                try:
+                                    await audio_queue.put(bytes(inbuffer[:BUFFER_SIZE]))
+                                except Exception:
+                                    pass
+                                del inbuffer[:BUFFER_SIZE]
+
+                        elif evt == "stop":
+                            persist_call_end_time_and_duration()
+                            break
+
+                        if should_hangup.is_set():
+                            break
 
                 except Exception as e:
                     print("[sts_receiver] unexpected outer exception:", e)
