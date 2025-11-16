@@ -119,6 +119,7 @@ def bulk_create_hmes_readings(bulk_data: schemas.HMESReadingBulkCreate, db_sessi
 
 # -------------------------------
 # Get all patients with HMES readings for a specific date
+# (MUST BE BEFORE /{reading_id} ROUTE TO AVOID PATH COLLISION)
 # -------------------------------
 @router.get("/patients-by-date", response_model=List[schemas.PatientWithHMESReading])
 def list_patients_with_hmes_readings_by_date(
