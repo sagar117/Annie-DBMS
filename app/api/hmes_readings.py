@@ -120,8 +120,10 @@ def bulk_create_hmes_readings(bulk_data: schemas.HMESReadingBulkCreate, db_sessi
 # -------------------------------
 # Get all patients with HMES readings for a specific date
 # (placed before /{reading_id} and uses two segments to avoid any collision)
+# Added two aliases for flexibility.
 # -------------------------------
 @router.get("/patients/by-date", response_model=List[schemas.PatientWithHMESReading])
+@router.get("/by-date/patients", response_model=List[schemas.PatientWithHMESReading])
 def list_patients_with_hmes_readings_by_date(
     date: Optional[_date] = Query(None, description="Filter by specific date (YYYY-MM-DD), defaults to today"),
     org_id: Optional[int] = Query(None, description="Filter by organization ID"),
@@ -170,6 +172,25 @@ def list_patients_with_hmes_readings_by_date(
         })
     
     return results
+
+
+# -------------------------------
+# Debug: list routes for this router (helps verify deployment)
+# -------------------------------
+@router.get("/_routes", response_model=List[str])
+def list_router_routes():
+    try:
+        paths = []
+        for r in router.routes:
+            try:
+                p = getattr(r, "path", None) or getattr(r, "path_format", None)
+                if p:
+                    paths.append(p)
+            except Exception:
+                continue
+        return sorted(paths)
+    except Exception:
+        return []
 
 
 # -------------------------------
