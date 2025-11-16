@@ -147,6 +147,18 @@ class HMESReadingBulkCreate(BaseModel):
     readings: List[HMESReadingCreate]
 
 
+class PatientWithHMESReading(BaseModel):
+    patient_id: int
+    patient_name: str
+    org_id: int
+    readings_date: datetime
+    readings: dict  # JSON data
+    reading_id: int
+
+    class Config:
+        orm_mode = True
+
+
 class EmergencyEventCreate(BaseModel):
     call_id: int | None = None
     patient_id: int

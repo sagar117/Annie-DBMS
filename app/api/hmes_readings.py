@@ -185,6 +185,60 @@ def list_hmes_readings_by_patient(
 
 
 # -------------------------------
+# Get all patients with HMES readings for a specific date
+# -------------------------------
+@router.get("/by-date/patients", response_model=List[schemas.PatientWithHMESReading])
+def list_patients_with_hmes_readings_by_date(
+    date: Optional[_date] = Query(None, description="Filter by specific date (YYYY-MM-DD), defaults to today"),
+    org_id: Optional[int] = Query(None, description="Filter by organization ID"),
+    db_session: Session = Depends(get_db)
+):
+    """
+    Get all patients who have HMES readings for a specific date (defaults to today).
+    Returns patient info with their HMES readings for that date.
+    """
+    # Default to today if no date provided
+    target_date = date if date else _date.today()
+    
+    # Build query with join to get patient info
+    q = db_session.query(
+        models.HMESReading.id.label('reading_id'),
+        models.HMESReading.patient_id,
+        models.HMESReading.org_id,
+        models.HMESReading.readings_date,
+        models.HMESReading.readings,
+        models.Patient.name.label('patient_name')
+    ).join(
+        models.Patient,
+        models.HMESReading.patient_id == models.Patient.id
+    ).filter(
+        models.HMESReading.readings_date == target_date
+    )
+    
+    # Apply org filter if provided
+    if org_id:
+        q = q.filter(models.HMESReading.org_id == org_id)
+    
+    # Order by patient name
+    rows = q.order_by(models.Patient.name).all()
+    
+    # Transform results
+    results = []
+    for row in rows:
+        readings_data = _json.loads(row.readings) if isinstance(row.readings, str) else row.readings
+        results.append({
+            "reading_id": row.reading_id,
+            "patient_id": row.patient_id,
+            "patient_name": row.patient_name,
+            "org_id": row.org_id,
+            "readings_date": row.readings_date,
+            "readings": readings_data
+        })
+    
+    return results
+
+
+# -------------------------------
 # Update HMES reading
 # -------------------------------
 @router.put("/{reading_id}", response_model=schemas.HMESReadingOut)
