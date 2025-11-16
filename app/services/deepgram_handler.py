@@ -612,20 +612,8 @@ async def bridge_ws(ws, path_arg: str = None):
                 try:
                     while True:
                         msg = await ws.receive()
-                        try:
-                            display = {}
-                            for k, v in msg.items():
-                                if isinstance(v, (str, bytes)):
-                                    display[k] = (v[:200] + ("..." if len(v) > 200 else "")) if len(v) > 0 else v
-                                else:
-                                    display[k] = v
-                            print("[twilio_receiver] raw ws.receive ->", display)
-                        except Exception:
-                            pass
-
                         mtype = msg.get("type")
                         if mtype == "websocket.disconnect":
-                            print("[twilio_receiver] websocket.disconnect received")
                             break
 
                         text = msg.get("text")
@@ -651,11 +639,9 @@ async def bridge_ws(ws, path_arg: str = None):
                             start = data.get("start", {})
                             streamsid = start.get("streamSid")
                             if streamsid:
-                                print(f"[twilio_receiver] received start streamSid={streamsid}")
                                 streamsid_queue.put_nowait(streamsid)
                                 persist_call_start_time()
                                 if should_hangup.is_set():
-                                    print("[twilio_receiver] hangup already requested at start")
                                     break
 
                         elif evt == "media":
@@ -674,12 +660,10 @@ async def bridge_ws(ws, path_arg: str = None):
                                 del inbuffer[:BUFFER_SIZE]
 
                         elif evt == "stop":
-                            print("[twilio_receiver] received stop event")
                             persist_call_end_time_and_duration()
                             break
 
                         if should_hangup.is_set():
-                            print("[twilio_receiver] should_hangup set - breaking")
                             break
 
                 except Exception as e:
