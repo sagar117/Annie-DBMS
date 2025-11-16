@@ -230,11 +230,12 @@ async def bridge_ws(ws, path_arg: str = None):
                 # Ensure date comparison works correctly by casting readings_date to Date
                 from sqlalchemy.sql.expression import cast
                 from sqlalchemy.types import Date
+                from sqlalchemy.sql.functions import func
 
-                # Updated to use the correct table name 'hmes_readings'
+                # Updated query to use func.date for date comparison
                 hmes_reading = session.query(models.HMESReading).filter(
                     models.HMESReading.patient_id == patient_id,
-                    cast(models.HMESReading.readings_date, Date) == today  # Cast readings_date to Date for comparison
+                    func.date(models.HMESReading.readings_date) == today
                 ).first()
                 
                 # Log the query result for HMESReading
@@ -246,13 +247,12 @@ async def bridge_ws(ws, path_arg: str = None):
 
                 # Log the raw SQL query being executed
                 from sqlalchemy.dialects import sqlite
-                print("[bridge_ws] Raw SQL Query:", str(
-                    session.query(models.HMESReading)
-                    .filter(
-                        models.HMESReading.patient_id == patient_id,
-                        cast(models.HMESReading.readings_date, Date) == today
-                    ).statement.compile(dialect=sqlite.dialect())
-                ))
+                # Log the raw SQL query with bound parameters
+                compiled_query = session.query(models.HMESReading).filter(
+                    models.HMESReading.patient_id == patient_id,
+                    func.date(models.HMESReading.readings_date) == today
+                ).statement.compile(dialect=sqlite.dialect(), compile_kwargs={"literal_binds": True})
+                print("[bridge_ws] Raw SQL Query with values:", str(compiled_query))
 
                 # Check for exceptions during JSON parsing
                 if isinstance(readings_data, str):
