@@ -669,7 +669,7 @@ async def bridge_ws(ws, path_arg: str = None):
                             break
 
                 except Exception as e:
-                    # print("[twilio_receiver] unexpected outer:", e)
+                    print("[twilio_receiver] unexpected outer:", e)
                 finally:
                     try:
                         await audio_queue.put(None)
