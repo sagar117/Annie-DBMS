@@ -255,11 +255,20 @@ async def bridge_ws(ws, path_arg: str = None):
         except Exception as e:
             print(f"[bridge_ws] Failed to fetch HMES readings: {e}")
 
+    # --- Log start of bridge_ws ---
+    print(f"[bridge_ws] START: call_id={call_id}, agent={agent}, patient_id={patient_id}")
+
+    # --- Log before final prompt assembly ---
+    print("[bridge_ws] Preparing final prompt...")
+
     # --- prepare final prompt ---
     prompt_text_final = (dynamic_prefix + hmes_context + (base_prompt or "You are a helpful AI nurse assisting a patient.")).strip()
 
     # Log the final prompt for debugging
     print(f"[bridge_ws] Final Prompt:\n{prompt_text_final}")
+
+    # --- Log after final prompt assembly ---
+    print("[bridge_ws] Final prompt prepared successfully.")
 
     # --- prepare queues and persistence helpers ---
     audio_queue = asyncio.Queue()
