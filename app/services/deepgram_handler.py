@@ -268,29 +268,34 @@ async def bridge_ws(ws, path_arg: str = None):
                 # Log the raw query result
                 print(f"[bridge_ws] Raw query result: {raw_result}")
 
-                # Check for exceptions during JSON parsing
-                if isinstance(readings_data, str):
-                    try:
-                        readings_data = json.loads(readings_data)
-                    except Exception as json_err:
-                        print(f"[bridge_ws] JSON parsing error for HMES readings: {json_err}")
-                        readings_data = {}
-                    
-                    hmes_lines = [
-                        "",
-                        "### TODAY'S HOME MONITORING EQUIPMENT READINGS:",
-                        f"- Steps: {readings_data.get('Steps', 'Not recorded')}",
-                        f"- Heart Rate: {readings_data.get('Heart Rate', 'Not recorded')}",
-                        f"- Blood Oxygen: {readings_data.get('Blood Oxygen', 'Not recorded')}",
-                        f"- Sleep: {readings_data.get('Sleep', 'Not recorded')} hours",
-                        "",
-                        "Use these readings when discussing the patient's health status today.",
-                        ""
-                    ]
-                    hmes_context = "\n".join(hmes_lines)
-                    print(f"[bridge_ws] Loaded HMES readings for patient {patient_id} on {today}")
-                else:
-                    print(f"[bridge_ws] No HMES readings found for patient {patient_id} on {today}")
+                # Extract the readings field from the raw query result
+                if raw_result:
+                    readings_data = raw_result[3]  # Assuming the 'readings' field is at index 3
+                    print(f"[bridge_ws] Extracted readings_data: {readings_data}")
+
+                    # Check for exceptions during JSON parsing
+                    if isinstance(readings_data, str):
+                        try:
+                            readings_data = json.loads(readings_data)
+                        except Exception as json_err:
+                            print(f"[bridge_ws] JSON parsing error for HMES readings: {json_err}")
+                            readings_data = {}
+
+                        hmes_lines = [
+                            "",
+                            "### TODAY'S HOME MONITORING EQUIPMENT READINGS:",
+                            f"- Steps: {readings_data.get('steps', 'Not recorded')}",
+                            f"- Heart Rate: {readings_data.get('heart_rate', 'Not recorded')}",
+                            f"- Blood Oxygen: {readings_data.get('blood_oxygen', 'Not recorded')}",
+                            f"- Sleep: {readings_data.get('sleep', 'Not recorded')} hours",
+                            "",
+                            "Use these readings when discussing the patient's health status today.",
+                            ""
+                        ]
+                        hmes_context = "\n".join(hmes_lines)
+                        print(f"[bridge_ws] Loaded HMES readings for patient {patient_id} on {today}")
+                    else:
+                        print(f"[bridge_ws] No HMES readings found for patient {patient_id} on {today}")
             finally:
                 session.close()
         except Exception as e:
