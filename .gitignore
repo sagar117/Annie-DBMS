@@ -6,3 +6,4 @@ sites-enabled
 sites-enabled/
 nohup.out
 __pycache__
+.annie.db
