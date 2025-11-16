@@ -254,6 +254,19 @@ async def bridge_ws(ws, path_arg: str = None):
                 ).statement.compile(dialect=sqlite.dialect(), compile_kwargs={"literal_binds": True})
                 print("[bridge_ws] Raw SQL Query with values:", str(compiled_query))
 
+                # Test the raw SQL query directly using session.execute()
+                raw_query = """
+                SELECT * FROM hmes_readings
+                WHERE patient_id = :patient_id AND DATE(readings_date) = :today
+                """
+                raw_result = session.execute(
+                    raw_query,
+                    {"patient_id": patient_id, "today": today}
+                ).fetchone()
+
+                # Log the raw query result
+                print(f"[bridge_ws] Raw query result: {raw_result}")
+
                 # Check for exceptions during JSON parsing
                 if isinstance(readings_data, str):
                     try:
