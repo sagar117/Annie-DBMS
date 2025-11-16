@@ -232,13 +232,17 @@ async def bridge_ws(ws, path_arg: str = None):
                     models.HMESReading.readings_date == today
                 ).first()
                 
-                if hmes_reading:
-                    readings_data = hmes_reading.readings
-                    if isinstance(readings_data, str):
-                        try:
-                            readings_data = json.loads(readings_data)
-                        except:
-                            readings_data = {}
+                # Log the query result for HMESReading
+                print(f"[bridge_ws] Querying HMESReading for patient_id={patient_id} on date={today}")
+                print(f"[bridge_ws] Query result: {hmes_reading}")
+
+                # Check for exceptions during JSON parsing
+                if isinstance(readings_data, str):
+                    try:
+                        readings_data = json.loads(readings_data)
+                    except Exception as json_err:
+                        print(f"[bridge_ws] JSON parsing error for HMES readings: {json_err}")
+                        readings_data = {}
                     
                     hmes_lines = [
                         "",
