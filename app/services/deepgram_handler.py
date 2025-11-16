@@ -216,6 +216,7 @@ async def bridge_ws(ws, path_arg: str = None):
     # --- Fetch today's HMES readings if agent is annie_new_HMES ---
     hmes_context = ""
     if agent == "annie_new_HMES" and patient_id:
+        print(f"[bridge_ws] Agent is annie_new_HMES and patient_id is {patient_id}. Fetching today's HMES readings...")
         try:
             from app import db, models
             from datetime import date
