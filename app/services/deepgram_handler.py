@@ -231,9 +231,10 @@ async def bridge_ws(ws, path_arg: str = None):
                 from sqlalchemy.sql.expression import cast
                 from sqlalchemy.types import Date
 
-                hmes_reading = session.query(models.HMESReading).filter(
-                    models.HMESReading.patient_id == patient_id,
-                    cast(models.HMESReading.readings_date, Date) == today  # Cast readings_date to Date for comparison
+                # Updated to use the correct table name 'hmes_readings'
+                hmes_reading = session.query(models.hmes_readings).filter(
+                    models.hmes_readings.patient_id == patient_id,
+                    cast(models.hmes_readings.readings_date, Date) == today  # Cast readings_date to Date for comparison
                 ).first()
                 
                 # Log the query result for HMESReading
