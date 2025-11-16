@@ -593,7 +593,7 @@ async def bridge_ws(ws, path_arg: str = None):
                         try:
                             raw = bytes(message)
                             size = len(raw)
-                            print(f"[sts_receiver] received binary frame size={size} bytes; streamSid={streamsid}")
+                            # print(f"[sts_receiver] received binary frame size={size} bytes; streamSid={streamsid}")
                             payload_b64 = base64.b64encode(raw).decode("ascii")
                             media_message = {
                                 "event": "media",
