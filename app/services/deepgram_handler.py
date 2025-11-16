@@ -53,6 +53,7 @@ def load_prompt(file_path: str) -> str:
         with open(file_path, "r", encoding="utf-8") as f:
             return f.read().strip()
     except Exception as e:
+        
         print("[load_prompt] failed to load prompt:", e)
         return ""
 
@@ -139,6 +140,7 @@ async def bridge_ws(ws, path_arg: str = None):
     if call_id is not None:
         try:
             from app import db, models  # lazy import
+            
             session = db.SessionLocal()
             try:
                 call_row = session.query(models.Call).filter(models.Call.id == call_id).first()
@@ -667,7 +669,7 @@ async def bridge_ws(ws, path_arg: str = None):
                             break
 
                 except Exception as e:
-                    print("[twilio_receiver] unexpected outer:", e)
+                    # print("[twilio_receiver] unexpected outer:", e)
                 finally:
                     try:
                         await audio_queue.put(None)
