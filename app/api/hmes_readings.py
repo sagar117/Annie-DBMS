@@ -196,19 +196,19 @@ def list_router_routes():
 # -------------------------------
 # Get HMES reading by ID
 # -------------------------------
-@router.get("/{reading_id}", response_model=schemas.HMESReadingOut)
-def get_hmes_reading(reading_id: int, db_session: Session = Depends(get_db)):
-    """
-    Get a single HMES reading by ID.
-    """
-    reading = db_session.query(models.HMESReading).filter(models.HMESReading.id == reading_id).first()
-    if not reading:
-        raise HTTPException(status_code=404, detail="HMES reading not found")
+# @router.get("/{reading_id}", response_model=schemas.HMESReadingOut)
+# def get_hmes_reading(reading_id: int, db_session: Session = Depends(get_db)):
+#     """
+#     Get a single HMES reading by ID.
+#     """
+#     reading = db_session.query(models.HMESReading).filter(models.HMESReading.id == reading_id).first()
+#     if not reading:
+#         raise HTTPException(status_code=404, detail="HMES reading not found")
     
-    # Parse readings JSON
-    reading.readings = _json.loads(reading.readings)
+#     # Parse readings JSON
+#     reading.readings = _json.loads(reading.readings)
     
-    return reading
+#     return reading
 
 
 # -------------------------------
