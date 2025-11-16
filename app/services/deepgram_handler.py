@@ -261,6 +261,15 @@ async def bridge_ws(ws, path_arg: str = None):
     # --- Log before final prompt assembly ---
     print("[bridge_ws] Preparing final prompt...")
 
+    # Log dynamic prefix
+    print(f"[bridge_ws] Dynamic Prefix:\n{dynamic_prefix}")
+
+    # Log HMES context
+    print(f"[bridge_ws] HMES Context:\n{hmes_context}")
+
+    # Log base prompt
+    print(f"[bridge_ws] Base Prompt:\n{base_prompt}")
+
     # --- prepare final prompt ---
     prompt_text_final = (dynamic_prefix + hmes_context + (base_prompt or "You are a helpful AI nurse assisting a patient.")).strip()
 
