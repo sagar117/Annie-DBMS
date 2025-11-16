@@ -26,6 +26,7 @@ from typing import Optional
 
 import websockets
 from websockets.exceptions import InvalidHandshake, ConnectionClosed
+from sqlalchemy.sql import text
 
 # Env toggle (1/true enabled; 0/false disabled)
 PERSONALIZED_GREETING = os.getenv("PERSONALIZED_GREETING", "1").lower() not in ("0", "false", "no")
@@ -255,10 +256,10 @@ async def bridge_ws(ws, path_arg: str = None):
                 print("[bridge_ws] Raw SQL Query with values:", str(compiled_query))
 
                 # Test the raw SQL query directly using session.execute()
-                raw_query = """
+                raw_query = text("""
                 SELECT * FROM hmes_readings
                 WHERE patient_id = :patient_id AND DATE(readings_date) = :today
-                """
+                """)
                 raw_result = session.execute(
                     raw_query,
                     {"patient_id": patient_id, "today": today}
