@@ -611,6 +611,8 @@ async def bridge_ws(ws, path_arg: str = None):
                                 except Exception:
                                     pass
                                 del inbuffer[:BUFFER_SIZE]
+                        except Exception as e:
+                            print(f"[sts_receiver] Error processing binary frames: {e}")
 
                         elif evt == "stop":
                             persist_call_end_time_and_duration()
