@@ -4,6 +4,7 @@ from typing import List, Optional
 from datetime import datetime, date as _date
 import json as _json
 import logging
+from sqlalchemy.sql.functions import func
 
 from app import db, models, schemas
 
@@ -148,7 +149,7 @@ def list_patients_with_hmes_readings_by_date(
         models.Patient,
         models.HMESReading.patient_id == models.Patient.id
     ).filter(
-        models.HMESReading.readings_date == target_date
+        func.date(models.HMESReading.readings_date) == target_date  # Use func.date for date comparison
     )
     
     # Apply org filter if provided
