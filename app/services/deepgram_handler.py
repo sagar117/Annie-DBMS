@@ -68,16 +68,7 @@ def sts_connect():
     api_key = os.getenv("DEEPGRAM_API_KEY")
     if not api_key:
         raise RuntimeError("DEEPGRAM_API_KEY environment variable is not set")
-    # Add an explicit open timeout to avoid hanging during handshake
-    try:
-        open_timeout = float(os.getenv("DEEPGRAM_OPEN_TIMEOUT", "7"))
-    except Exception:
-        open_timeout = 7.0
-    return websockets.connect(
-        DEEPGRAM_WS,
-        subprotocols=["token", api_key],
-        open_timeout=open_timeout,
-    )
+    return websockets.connect(DEEPGRAM_WS, subprotocols=["token", api_key])
 
 
 async def bridge_ws(ws, path_arg: str = None):
@@ -264,7 +255,11 @@ async def bridge_ws(ws, path_arg: str = None):
         except Exception as e:
             print(f"[bridge_ws] Failed to fetch HMES readings: {e}")
 
-   # prompt_text_final = (dynamic_prefix + hmes_context + (base_prompt or "You are a helpful AI nurse assisting a patient.")).strip()
+    # --- prepare final prompt ---
+    prompt_text_final = (dynamic_prefix + hmes_context + (base_prompt or "You are a helpful AI nurse assisting a patient.")).strip()
+
+    # Log the final prompt for debugging
+    print(f"[bridge_ws] Final Prompt:\n{prompt_text_final}")
 
     # --- prepare queues and persistence helpers ---
     audio_queue = asyncio.Queue()
@@ -447,37 +442,6 @@ async def bridge_ws(ws, path_arg: str = None):
                 session.close()
         except Exception as e:
             print(f"[persist_call_end_time_and_duration] failed: {e}")
-
-    def persist_call_failure(reason: str = "unknown_error"):
-        """Mark call as failed with a brief reason and end_time.
-        This is used when Deepgram handshake or bridge setup fails so the call record isn't left dangling.
-        """
-        try:
-            if not call_id:
-                return
-            from app import db, models
-            session = db.SessionLocal()
-            try:
-                call_row = session.query(models.Call).filter(models.Call.id == call_id).first()
-                if call_row:
-                    call_row.end_time = datetime.utcnow()
-                    call_row.status = "failed"
-                    # Append reason to summary for visibility
-                    summary = (call_row.summary or "")
-                    note = f"[bridge_fail:{reason}]"
-                    call_row.summary = (summary + ("\n" if summary else "") + note)[:2000]
-                    if call_row.start_time and call_row.end_time:
-                        try:
-                            call_row.duration_seconds = int((call_row.end_time - call_row.start_time).total_seconds())
-                        except Exception:
-                            pass
-                    session.add(call_row)
-                    session.commit()
-                    print(f"[persist_call_failure] call_id={call_id} marked failed: {reason}")
-            finally:
-                session.close()
-        except Exception as e:
-            print(f"[persist_call_failure] failed: {e}")
 
     # --- Connect to Deepgram and run bridge tasks ---
     try:
@@ -719,23 +683,10 @@ async def bridge_ws(ws, path_arg: str = None):
             for t in pending:
                 t.cancel()
 
-    except (asyncio.TimeoutError, TimeoutError) as e:
-        # websockets can raise asyncio.TimeoutError during opening handshake
-        print("[bridge_ws] Deepgram open handshake timeout:", repr(e))
-        persist_call_failure("deepgram_open_handshake_timeout")
     except InvalidHandshake as e:
         print("[bridge_ws] Deepgram handshake failed:", repr(e))
-        persist_call_failure("deepgram_invalid_handshake")
-    except RuntimeError as e:
-        # Commonly raised when DEEPGRAM_API_KEY is missing
-        print("[bridge_ws] Runtime error during bridge:", repr(e))
-        if "DEEPGRAM_API_KEY" in str(e):
-            persist_call_failure("missing_deepgram_api_key")
-        else:
-            persist_call_failure("runtime_error")
     except Exception as e:
         print("[bridge_ws] UNCAUGHT exception:", repr(e))
-        persist_call_failure("uncaught_exception")
     finally:
         try:
             await ws.close()
