@@ -227,9 +227,13 @@ async def bridge_ws(ws, path_arg: str = None):
             session = db.SessionLocal()
             try:
                 today = date.today()
+                # Ensure date comparison works correctly by casting readings_date to Date
+                from sqlalchemy.sql.expression import cast
+                from sqlalchemy.types import Date
+
                 hmes_reading = session.query(models.HMESReading).filter(
                     models.HMESReading.patient_id == patient_id,
-                    models.HMESReading.readings_date == today
+                    cast(models.HMESReading.readings_date, Date) == today  # Cast readings_date to Date for comparison
                 ).first()
                 
                 # Log the query result for HMESReading
