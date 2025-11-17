@@ -174,14 +174,14 @@ def dashboard_analytics(
     total_patients = int(total_patients_row["c"]) if total_patients_row else 0
 
     # total minutes this calendar month for this org
-    # SQLite: compare strftime('%m/%d/%Y', created_at) to current UTC m/d/y
-    y_m = datetime.utcnow().strftime("%m/%d/%Y")
+    # SQLite: compare strftime('%Y-%m', created_at) to current UTC y-m
+    y_m = datetime.utcnow().strftime("%Y-%m")
     minutes_row = db_session.execute(
         text("""
             SELECT COALESCE(SUM(c.duration_seconds), 0) AS secs
             FROM calls c
             WHERE c.org_id = :org_id
-              AND strftime('%m/%d/%Y', c.created_at) = :ym
+              AND strftime('%Y-%m', c.created_at) = :ym
         """),
         {"org_id": org_id, "ym": y_m},
     ).mappings().first()
