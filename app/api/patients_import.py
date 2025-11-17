@@ -20,7 +20,7 @@ def get_db():
 
 def generate_patient_id(org_id: int) -> str:
     """Generate patient ID = <org_id><YYMMDD><4-digit random>"""
-    today = datetime.datetime.utcnow().strftime("%y%m%d")
+    today = datetime.datetime.utcnow().strftime("%m/%d/%Y")
     rand = str(random.randint(1000, 9999))
     return f"{org_id}{today}{rand}"
 

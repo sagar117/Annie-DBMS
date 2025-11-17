@@ -159,7 +159,11 @@ def list_patients_with_hmes_readings_by_date(
     # Order by patient name
     rows = q.order_by(models.Patient.name).all()
     
-    # Transform results
+    # Helper function to format dates consistently
+    def format_date(date_obj):
+        return date_obj.strftime('%m/%d/%Y') if date_obj else None
+
+    # Update date formatting in the response
     results = []
     for row in rows:
         readings_data = _json.loads(row.readings) if isinstance(row.readings, str) else row.readings
@@ -168,7 +172,7 @@ def list_patients_with_hmes_readings_by_date(
             "patient_id": row.patient_id,
             "patient_name": row.patient_name,
             "org_id": row.org_id,
-            "readings_date": row.readings_date,
+            "readings_date": format_date(row.readings_date),  # Format date
             "readings": readings_data
         })
     

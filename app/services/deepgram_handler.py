@@ -195,7 +195,7 @@ async def bridge_ws(ws, path_arg: str = None):
         dob_iso = None
         try:
             if getattr(patient, "dob", None):
-                dob_iso = patient.dob.strftime("%Y-%m-%d")
+                dob_iso = patient.dob.strftime("%m/%d/%Y")
         except Exception:
             dob_iso = None
         org_name = getattr(org, "name", None)
