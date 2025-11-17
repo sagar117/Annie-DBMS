@@ -287,7 +287,7 @@ async def bridge_ws(ws, path_arg: str = None):
                             f"- Steps: {readings_data.get('steps', 'Not recorded')}",
                             f"- Heart Rate: {readings_data.get('heart_rate', 'Not recorded')}",
                             f"- Blood Oxygen: {readings_data.get('blood_oxygen', 'Not recorded')}",
-                            f"- Sleep: {readings_data.get('sleep', 'Not recorded')} hours",
+                            # f"- Sleep: {readings_data.get('sleep', 'Not recorded')} hours",
                             "",
                             "Use these readings when discussing the patient's health status today.",
                             ""
