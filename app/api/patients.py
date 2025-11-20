@@ -25,6 +25,12 @@ def create_patient(p_in: schemas.PatientCreate, db_session: Session = Depends(ge
     org = db_session.query(models.Organization).filter(models.Organization.id == p_in.org_id).first()
     if not org:
         raise HTTPException(status_code=400, detail="Org not found")
+
+    # Ensure dob is only the date part
+    if p_in.dob:
+        if isinstance(p_in.dob, datetime):
+            p_in.dob = p_in.dob.date()
+
     patient = models.Patient(
         org_id=p_in.org_id,
         patient_id=p_in.patient_id,
@@ -32,7 +38,7 @@ def create_patient(p_in: schemas.PatientCreate, db_session: Session = Depends(ge
         fname=p_in.fname,
         lname=p_in.lname,
         phone=p_in.phone,
-        dob=p_in.dob,
+        dob=p_in.dob,  # dob is now ensured to be only the date part
         email=p_in.email,
         caregiver_name=p_in.caregiver_name,
         caregiver_email=str(p_in.caregiver_email) if p_in.caregiver_email else None,
@@ -160,7 +166,13 @@ def update_patient(patient_id: int, payload: schemas.PatientUpdate, db_session: 
     if payload.phone is not None:
         patient.phone = payload.phone
     if payload.dob is not None:
-        patient.dob = payload.dob  # dob is already `date` if schema defines it as `date`
+        # Ensure dob is a date object
+        if isinstance(payload.dob, str):
+            try:
+                payload.dob = datetime.strptime(payload.dob, "%Y-%m-%d").date()
+            except ValueError:
+                raise HTTPException(status_code=400, detail="Invalid date format. Expected YYYY-MM-DD.")
+        patient.dob = payload.dob
 
     db_session.commit()
     db_session.refresh(patient)
