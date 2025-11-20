@@ -26,6 +26,14 @@ def create_patient(p_in: schemas.PatientCreate, db_session: Session = Depends(ge
     if not org:
         raise HTTPException(status_code=400, detail="Org not found")
 
+    # Check if a patient with the same phone number exists in the organization
+    existing_patient = db_session.query(models.Patient).filter(
+        models.Patient.org_id == p_in.org_id,
+        models.Patient.phone == p_in.phone
+    ).first()
+    if existing_patient:
+        raise HTTPException(status_code=400, detail="Patient with the same phone number already exists in the organization")
+
     # Ensure dob is only the date part
     if p_in.dob:
         if isinstance(p_in.dob, datetime):
@@ -107,6 +115,16 @@ def update_patient(patient_id: int, payload: Dict[str, Any], db_session: Session
     patient = db_session.query(models.Patient).filter(models.Patient.id == patient_id).first()
     if not patient:
         raise HTTPException(status_code=404, detail="Patient not found")
+
+    # Check if a patient with the same phone number exists in the organization
+    if "phone" in payload:
+        existing_patient = db_session.query(models.Patient).filter(
+            models.Patient.org_id == patient.org_id,
+            models.Patient.phone == payload["phone"],
+            models.Patient.id != patient_id
+        ).first()
+        if existing_patient:
+            raise HTTPException(status_code=400, detail="Another patient with the same phone number already exists in the organization")
 
     allowed = {"patient_id", "name","fname","lname", "phone", "dob","address","email", "caregiver_name", "caregiver_email", "caregiver_phone"}
     updated = False
