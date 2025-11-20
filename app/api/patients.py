@@ -112,6 +112,13 @@ def update_patient(patient_id: int, payload: Dict[str, Any], db_session: Session
     updated = False
     for k, v in payload.items():
         if k in allowed:
+            if k == "dob":
+                # Ensure dob is a date object
+                if isinstance(v, str):
+                    try:
+                        v = datetime.strptime(v, "%Y-%m-%d").date()
+                    except ValueError:
+                        raise HTTPException(status_code=400, detail="Invalid date format. Expected YYYY-MM-DD.")
             setattr(patient, k, v)
             updated = True
 
