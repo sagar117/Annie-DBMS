@@ -27,6 +27,7 @@ from typing import Optional
 import websockets
 from websockets.exceptions import InvalidHandshake, ConnectionClosed
 from sqlalchemy.sql import text
+from app.services.agent_config import AGENT_CONFIG
 
 # Env toggle (1/true enabled; 0/false disabled)
 PERSONALIZED_GREETING = os.getenv("PERSONALIZED_GREETING", "1").lower() not in ("0", "false", "no")
@@ -71,6 +72,10 @@ def sts_connect():
     if not api_key:
         raise RuntimeError("DEEPGRAM_API_KEY environment variable is not set")
     return websockets.connect(DEEPGRAM_WS, subprotocols=["token", api_key])
+
+
+def get_agent_config(agent: str):
+    return AGENT_CONFIG.get(agent, AGENT_CONFIG["default"])
 
 
 async def bridge_ws(ws, path_arg: str = None):
@@ -186,9 +191,14 @@ async def bridge_ws(ws, path_arg: str = None):
     print(f"[bridge_ws] using prompt file: {prompt_path} (exists={os.path.isfile(prompt_path)})")
 
     # --- Personalized greeting + dynamic context block ---
+    agent_config = get_agent_config(agent)
+
+    # Use personalized greeting from agent config
+    personalized_greeting = agent_config.get("personalized_greeting", True)
+
     greeting_text = "Hello"
     dynamic_prefix = ""
-    if PERSONALIZED_GREETING and patient:
+    if personalized_greeting and patient:
         fname = _first_name(getattr(patient, "name", None)) or getattr(patient, "name", None)
         if fname:
             greeting_text = f"Hello {fname}"
