@@ -6,20 +6,23 @@ AGENT_CONFIG = {
         "hmes_context": True,
         "temperature": 0.4,
         "prompt": "You are a helpful AI nurse assisting a patient with HMES readings.",
-        "personalized_greeting": False
+        "personalized_greeting": False,
+        "first_speak": False
     },
     "wellcare_marketing": {
         "dynamic_handler": "marketing_handler",
         "hmes_context": False,
         "temperature": 0.4,
         "prompt": "You are a marketing assistant providing follow-up information.",
-        "personalized_greeting": True
+        "personalized_greeting": True,
+        "first_speak": True
     },
     "default": {
         "dynamic_handler": "default_handler",
         "hmes_context": False,
         "temperature": 0.4,
         "prompt": "You are a helpful AI nurse assisting a patient.",
-        "personalized_greeting": False
+        "personalized_greeting": False,
+        "first_speak": False
     },
 }

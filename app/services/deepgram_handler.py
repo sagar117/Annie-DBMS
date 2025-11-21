@@ -534,9 +534,13 @@ async def bridge_ws(ws, path_arg: str = None):
                         "prompt":  (dynamic_prefix + hmes_context + (base_prompt or "You are a helpful AI nurse assisting a patient.")).strip(),
                     },
                     "speak": {"provider": {"type": "deepgram", "model": "aura-2-thalia-en"}},
-                   "greeting": greeting_text,
                 },
             }
+
+            # Add greeting only if first_speak is true in agent config
+            if agent_config.get("first_speak", False):
+                config_message["agent"]["greeting"] = greeting_text
+
             await sts_ws.send(json.dumps(config_message))
             print("[bridge_ws] sent Deepgram Settings")
 
