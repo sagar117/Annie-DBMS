@@ -37,7 +37,8 @@ async def import_patients(
     Expected headers: First Name, Last Name, phone, dob, email
     """
     try:
-        df = pd.read_excel(file.file)
+        # Specify the engine explicitly to avoid ambiguity
+        df = pd.read_excel(file.file, engine="openpyxl")
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"Failed to read Excel: {e}")
 
