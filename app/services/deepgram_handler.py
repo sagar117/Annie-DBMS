@@ -534,7 +534,7 @@ async def bridge_ws(ws, path_arg: str = None):
                         "prompt":  (dynamic_prefix + hmes_context + (base_prompt or "You are a helpful AI nurse assisting a patient.")).strip(),
                     },
                     "speak": {"provider": {"type": "deepgram", "model": "aura-2-thalia-en"}},
-   #                 "greeting": greeting_text,
+                   "greeting": greeting_text,
                 },
             }
             await sts_ws.send(json.dumps(config_message))
