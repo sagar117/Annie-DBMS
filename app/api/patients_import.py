@@ -3,6 +3,7 @@
 import random
 import datetime
 import pandas as pd
+import os
 from fastapi import APIRouter, Depends, UploadFile, File, HTTPException, Query
 from sqlalchemy.orm import Session
 from typing import Optional
@@ -37,10 +38,18 @@ async def import_patients(
     Expected headers: First Name, Last Name, phone, dob, email
     """
     try:
-        # Specify the engine explicitly to avoid ambiguity
-        df = pd.read_excel(file.file, engine="openpyxl")
+        # Determine the file extension
+        file_extension = os.path.splitext(file.filename)[-1].lower()
+        if file_extension == ".xlsx":
+            df = pd.read_excel(file.file, engine="openpyxl")
+        elif file_extension == ".xls":
+            df = pd.read_excel(file.file, engine="xlrd")
+        elif file_extension == ".csv":
+            df = pd.read_csv(file.file)
+        else:
+            raise HTTPException(status_code=400, detail="Unsupported file format. Please upload a .xlsx, .xls, or .csv file.")
     except Exception as e:
-        raise HTTPException(status_code=400, detail=f"Failed to read Excel: {e}")
+        raise HTTPException(status_code=400, detail=f"Failed to read file: {e}")
 
     required_headers = ["First Name", "Last Name", "phone", "dob", "email"]
     for col in required_headers:
