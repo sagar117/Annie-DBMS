@@ -71,19 +71,20 @@ async def import_patients(
                     dob_val = datetime.datetime.strptime(str(row["dob"]), "%Y-%m-%d").date()
             email = str(row["email"]).strip() if pd.notna(row["email"]) else None
 
-            if not fname or not lname or not phone:
+            # Ensure full_name is created if name is null
+            full_name = f"{fname} {lname}".strip() if fname and lname else None
+
+            if not fname or not lname or not phone or not full_name:
                 skipped += 1
                 continue
 
             gen_pid = generate_patient_id(org_id)
-            full_name = f"{fname} {lname}".strip()
-
             patient = models.Patient(
                 org_id=org_id,
                 patient_id=gen_pid,
                 fname=fname,
                 lname=lname,
-                name=full_name,
+                name=full_name,  # Ensure the name field is set
                 phone=phone,
                 dob=dob_val,
                 email=email,
