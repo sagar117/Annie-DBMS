@@ -46,7 +46,7 @@ try:
 except Exception as e:
     print("[main] failed importing app.api:", repr(e))
     traceback.print_exc()
-    calls = patients = orgs = hmes_readings = agents = agent_org_mapping = None  # type: ignore
+    calls = patients = orgs = analytics = roles = hmes_readings = agents = agent_org_mapping = None  # type: ignore
 
 for name, mod in (("calls", calls), ("patients", patients), ("orgs", orgs), ("analytics", analytics), ("roles", roles), ("hmes_readings", hmes_readings), ("agents", agents), ("agent_org_mapping", agent_org_mapping)):
     if mod is None:
