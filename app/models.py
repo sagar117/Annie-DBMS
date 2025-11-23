@@ -18,6 +18,7 @@ class Organization(Base):
     calls = relationship("Call", back_populates="org")
     # Roles (users) belonging to this organization (e.g., Admin, Nurse)
     roles = relationship("Role", back_populates="org")
+    agent_mappings = relationship("AgentOrgMapping", back_populates="organization")
 
 class Patient(Base):
     __tablename__ = "patients"
@@ -170,3 +171,26 @@ class HMESReading(Base):
 
     org = relationship("Organization")
     patient = relationship("Patient", back_populates="hmes_readings")
+
+class Agent(Base):
+    __tablename__ = "agents"
+
+    id = Column(Integer, primary_key=True, index=True)
+    agent_name = Column(String, nullable=False)
+    prompt_path = Column(String, nullable=False)
+    program_name = Column(String, nullable=False)
+
+    # Relationships
+    org_mappings = relationship("AgentOrgMapping", back_populates="agent")
+
+class AgentOrgMapping(Base):
+    __tablename__ = "agent_org_mapping"
+
+    id = Column(Integer, primary_key=True, index=True)
+    agent_id = Column(Integer, ForeignKey("agents.id"), nullable=False)
+    org_id = Column(Integer, ForeignKey("organizations.id"), nullable=False)
+    is_visible = Column(Boolean, default=True)
+
+    # Relationships
+    agent = relationship("Agent", back_populates="org_mappings")
+    organization = relationship("Organization", back_populates="agent_mappings")
