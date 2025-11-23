@@ -11,9 +11,10 @@ CREATE TABLE IF NOT EXISTS agents (
 -- Create agent_org_mapping table
 CREATE TABLE IF NOT EXISTS agent_org_mapping (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
-    agent_name VARCHAR NOT NULL,
+    agent_id INTEGER NOT NULL,
     org_id INTEGER NOT NULL,
     is_visible BOOLEAN DEFAULT 1,
+    FOREIGN KEY (agent_id) REFERENCES agents(id),
     FOREIGN KEY (org_id) REFERENCES organizations(id)
 );
 
