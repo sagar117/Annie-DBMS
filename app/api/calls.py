@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 logger = logging.getLogger(__name__)
 
 from app.services.sms import send_marketing_sms
+from app.services.agent_config import AGENT_CONFIG
 
 from app import db, models, schemas
 
@@ -452,20 +453,24 @@ def complete_call(call_id: int):
         except Exception as e:
             logger.exception("persisting single readings failed: %s", e)
 
-        # For wellcare_marketing agent, send SMS follow-up
-        logger.info("[marketing] Checking agent type: %s", call.agent)
-        if call.agent == "wellcare_marketing" and call.patient_id:
+        # Send SMS after call if enabled in agent config
+        agent_config = AGENT_CONFIG.get(call.agent, AGENT_CONFIG.get("default", {}))
+        send_sms_enabled = agent_config.get("send_sms_after_call", False)
+        
+        logger.info("[SMS] Checking agent '%s' - send_sms_after_call: %s", call.agent, send_sms_enabled)
+        
+        if send_sms_enabled and call.patient_id:
             try:
                 patient = session.query(models.Patient).filter(models.Patient.id == call.patient_id).first()
                 if patient and patient.phone:
-                    logger.info("[marketing] Sending follow-up SMS to patient %s (agent: %s)", patient.id, call.agent)
+                    logger.info("[SMS] Sending follow-up SMS to patient %s (agent: %s)", patient.id, call.agent)
                     ok, err = send_marketing_sms(patient.phone)
                     if not ok:
-                        logger.error("[marketing] SMS failed for agent %s: %s", call.agent, err)
+                        logger.error("[SMS] SMS failed for agent %s: %s", call.agent, err)
                 else:
-                    logger.warning("[marketing] Patient %s has no phone number (agent: %s)", call.patient_id, call.agent)
+                    logger.warning("[SMS] Patient %s has no phone number (agent: %s)", call.patient_id, call.agent)
             except Exception as e:
-                logger.exception("[marketing] Error in SMS flow: %s", e)
+                logger.exception("[SMS] Error in SMS flow: %s", e)
 
         return {"call_id": call.id, "status": "completed"}
     finally:
