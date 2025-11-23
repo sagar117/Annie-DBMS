@@ -17,7 +17,7 @@ AGENT_CONFIG = {
         "prompt": "You are a marketing assistant providing follow-up information.",
         "personalized_greeting": True,
         "first_speak": True,
-        "send_sms_after_call": True
+        "send_sms_after_call": False
     },
     "annie_RPM": {
         "dynamic_handler": "default_handler",
