@@ -487,31 +487,36 @@ async def bridge_ws(ws, path_arg: str = None):
                     session.commit()
                     print(f"[persist_call_end_time_and_duration] set end_time for call_id={call_id} agent={getattr(call_row,'agent',None)} patient_id={getattr(call_row,'patient_id',None)}")
 
-                    # If this call used the wellcare_marketing agent, send follow-up SMS here
+                    # Send SMS after call if enabled in agent config
                     try:
                         agent_name = getattr(call_row, 'agent', None)
-                        if agent_name == "wellcare_marketing" and getattr(call_row, 'patient_id', None):
+                        agent_config = AGENT_CONFIG.get(agent_name, AGENT_CONFIG.get("default", {}))
+                        send_sms_enabled = agent_config.get("send_sms_after_call", False)
+                        
+                        print(f"[SMS][bridge] Checking agent '{agent_name}' - send_sms_after_call: {send_sms_enabled}")
+                        
+                        if send_sms_enabled and getattr(call_row, 'patient_id', None):
                             try:
                                 patient = session.query(models.Patient).filter(models.Patient.id == call_row.patient_id).first()
                             except Exception as e:
                                 patient = None
-                                print(f"[persist_call_end_time_and_duration] patient lookup failed: {e}")
+                                print(f"[SMS][bridge] patient lookup failed: {e}")
 
                             if patient and getattr(patient, 'phone', None):
                                 to_number = getattr(patient, 'phone')
-                                print(f"[marketing][bridge] Sending follow-up SMS to patient {patient.id} phone={to_number} (agent: {agent_name})")
+                                print(f"[SMS][bridge] Sending follow-up SMS to patient {patient.id} phone={to_number} (agent: {agent_name})")
                                 try:
                                     ok, err = send_marketing_sms(to_number)
                                     if ok:
-                                        print(f"[marketing][bridge] SMS send helper reported OK to {to_number}")
+                                        print(f"[SMS][bridge] SMS send helper reported OK to {to_number}")
                                     else:
-                                        print(f"[marketing][bridge] SMS send helper reported ERROR to {to_number}: {err}")
+                                        print(f"[SMS][bridge] SMS send helper reported ERROR to {to_number}: {err}")
                                 except Exception as e:
-                                    print(f"[marketing][bridge] SMS helper raised exception: {e}")
+                                    print(f"[SMS][bridge] SMS helper raised exception: {e}")
                             else:
-                                print(f"[marketing][bridge] No patient or phone for patient_id={getattr(call_row,'patient_id',None)}")
+                                print(f"[SMS][bridge] No patient or phone for patient_id={getattr(call_row,'patient_id',None)}")
                     except Exception as e:
-                        print(f"[persist_call_end_time_and_duration] marketing SMS flow failed: {e}")
+                        print(f"[persist_call_end_time_and_duration] SMS flow failed: {e}")
             finally:
                 session.close()
         except Exception as e:
