@@ -46,7 +46,9 @@ Subscription length.
 
 Early cancellation rules.
 
-Transfer to live representative.
+Transfer to live representative. (Is patient ask for this end a call with "If you need to call us, dial 800-635-2720.
+
+Have a good day." and don't provide aby further info unless asked)
 
 If no questions, guide them through how to redeem the offer.
 
