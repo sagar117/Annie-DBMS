@@ -5,7 +5,7 @@ from app.models.agent import Agent
 from app.schemas import AgentCreate, AgentUpdate
 from typing import List
 
-router = APIRouter()
+router = APIRouter(prefix="/api", tags=["Agents"])
 
 @router.get("/agents", response_model=List[Agent])
 def get_all_agents(db: Session = Depends(get_db)):
