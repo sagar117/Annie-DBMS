@@ -1,11 +1,18 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
-from app.db import get_db
+from app import db, models
 from app.models.agent import Agent
 from app.schemas import AgentCreate, AgentUpdate
 from typing import List
 
 router = APIRouter(prefix="/api", tags=["Agents"])
+
+def get_db():
+    database = db.SessionLocal()
+    try:
+        yield database
+    finally:
+        database.close()
 
 @router.get("/agents", response_model=List[Agent])
 def get_all_agents(db: Session = Depends(get_db)):
