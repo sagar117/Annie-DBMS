@@ -16,6 +16,10 @@ def get_db():
 def get_mappings(db: Session = Depends(get_db)):
     return db.query(models.AgentOrgMapping).all()
 
+@router.get("/org/{org_id}", response_model=List[schemas.AgentOrgMapping])
+def get_mappings_by_org(org_id: int, db: Session = Depends(get_db)):
+    return db.query(models.AgentOrgMapping).filter(models.AgentOrgMapping.org_id == org_id).all()
+
 @router.post("/", response_model=schemas.AgentOrgMapping)
 def create_mapping(mapping: schemas.AgentOrgMappingCreate, db: Session = Depends(get_db)):
     db_mapping = models.AgentOrgMapping(**mapping.dict())

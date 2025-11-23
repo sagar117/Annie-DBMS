@@ -3,8 +3,13 @@ from sqlalchemy.orm import Session
 from app.db import get_db
 from app.models.agent import Agent
 from app.schemas import AgentCreate, AgentUpdate
+from typing import List
 
 router = APIRouter()
+
+@router.get("/agents", response_model=List[Agent])
+def get_all_agents(db: Session = Depends(get_db)):
+    return db.query(Agent).all()
 
 @router.post("/agents", response_model=Agent)
 def create_agent(agent: AgentCreate, db: Session = Depends(get_db)):
