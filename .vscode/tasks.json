@@ -1,0 +1,15 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"label": "test-import-patients",
+			"type": "shell",
+			"command": "pytest app/api/patients_import.py",
+			"args": [],
+			"isBackground": false,
+			"problemMatcher": [
+				"$pytest"
+			]
+		}
+	]
+}

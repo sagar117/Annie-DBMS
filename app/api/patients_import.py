@@ -4,10 +4,13 @@ import random
 import datetime
 import pandas as pd
 import os
+import logging
 from fastapi import APIRouter, Depends, UploadFile, File, HTTPException, Query
 from sqlalchemy.orm import Session
 from typing import Optional
 from app import db, models
+
+logging.basicConfig(level=logging.DEBUG)
 
 router = APIRouter(prefix="/api/patients", tags=["patients-import"])
 
@@ -48,6 +51,10 @@ async def import_patients(
             df = pd.read_csv(file.file)
         else:
             raise HTTPException(status_code=400, detail="Unsupported file format. Please upload a .xlsx, .xls, or .csv file.")
+        
+        # Log the file content for debugging
+        logging.debug(f"File content: {df.head()}")
+        logging.debug(f"File columns: {df.columns}")
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"Failed to read file: {e}")
 
