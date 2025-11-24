@@ -109,6 +109,29 @@ def get_patient(patient_id: int):
         session.close()
 
 
+@router.delete("/{patient_id}", response_model=dict)
+def delete_patient(patient_id: int, db_session: Session = Depends(get_db)):
+    """
+    Delete a patient by ID.
+    """
+    patient = db_session.query(models.Patient).filter(models.Patient.id == patient_id).first()
+    if not patient:
+        raise HTTPException(status_code=404, detail="Patient not found")
+    
+    patient_name = patient.name
+    patient_phone = patient.phone
+    
+    db_session.delete(patient)
+    db_session.commit()
+    
+    return {
+        "message": "Patient deleted successfully",
+        "patient_id": patient_id,
+        "name": patient_name,
+        "phone": patient_phone
+    }
+
+
 @router.put("/{patient_id}", response_model=schemas.PatientOut)
 def update_patient(patient_id: int, payload: Dict[str, Any], db_session: Session = Depends(get_db)):
 
