@@ -64,6 +64,15 @@ async def import_patients(
             raise HTTPException(status_code=400, detail=f"Missing required column: {col}")
 
     inserted, skipped, errors = 0, 0, []
+    
+    # Get existing phone numbers for this organization to check for duplicates
+    existing_phones = set()
+    existing_patients = db_session.query(models.Patient.phone).filter(
+        models.Patient.org_id == org_id,
+        models.Patient.phone.isnot(None)
+    ).all()
+    existing_phones = {phone[0] for phone in existing_patients if phone[0]}
+    logging.debug(f"Found {len(existing_phones)} existing phone numbers in org {org_id}")
 
     for idx, row in df.iterrows():
         try:
@@ -84,6 +93,16 @@ async def import_patients(
             if not fname or not lname or not phone or not full_name:
                 skipped += 1
                 continue
+
+            # Skip if phone number already exists in the same organization
+            if phone in existing_phones:
+                logging.info(f"Skipping row {idx + 2}: Phone {phone} already exists in org {org_id}")
+                errors.append({"row": idx + 2, "error": f"Phone number {phone} already exists in this organization"})
+                skipped += 1
+                continue
+
+            # Add phone to the set to track within this import batch
+            existing_phones.add(phone)
 
             gen_pid = generate_patient_id(org_id)
             patient = models.Patient(
