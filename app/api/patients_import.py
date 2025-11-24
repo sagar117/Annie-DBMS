@@ -38,7 +38,8 @@ async def import_patients(
 ):
     """
     Import patients from Excel sheet.
-    Expected headers: First Name, Last Name, phone, dob, email
+    Required headers: First Name, Last Name, phone, dob, email
+    Optional headers: Caregiver Name, Caregiver Email, Caregiver Phone
     """
     try:
         # Determine the file extension
@@ -63,6 +64,9 @@ async def import_patients(
         if col not in df.columns:
             raise HTTPException(status_code=400, detail=f"Missing required column: {col}")
 
+    # Optional caregiver headers
+    optional_headers = ["Caregiver Name", "Caregiver Email", "Caregiver Phone"]
+    
     inserted, skipped = 0, 0
     inserted_patients = []
     skipped_patients = []
@@ -88,6 +92,20 @@ async def import_patients(
                 else:
                     dob_val = datetime.datetime.strptime(str(row["dob"]), "%Y-%m-%d").date()
             email = str(row["email"]).strip() if pd.notna(row["email"]) else None
+
+            # Extract caregiver details if columns exist
+            caregiver_name = None
+            caregiver_email = None
+            caregiver_phone = None
+            
+            if "Caregiver Name" in df.columns and pd.notna(row.get("Caregiver Name")):
+                caregiver_name = str(row["Caregiver Name"]).strip()
+            
+            if "Caregiver Email" in df.columns and pd.notna(row.get("Caregiver Email")):
+                caregiver_email = str(row["Caregiver Email"]).strip()
+            
+            if "Caregiver Phone" in df.columns and pd.notna(row.get("Caregiver Phone")):
+                caregiver_phone = str(row["Caregiver Phone"]).strip()
 
             # Ensure full_name is created if name is null
             full_name = f"{fname} {lname}".strip() if fname and lname else None
@@ -127,6 +145,9 @@ async def import_patients(
                 phone=phone,
                 dob=dob_val,
                 email=email,
+                caregiver_name=caregiver_name,
+                caregiver_email=caregiver_email,
+                caregiver_phone=caregiver_phone,
             )
 
             if not dry_run:
