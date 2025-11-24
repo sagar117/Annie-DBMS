@@ -63,7 +63,9 @@ async def import_patients(
         if col not in df.columns:
             raise HTTPException(status_code=400, detail=f"Missing required column: {col}")
 
-    inserted, skipped, errors = 0, 0, []
+    inserted, skipped = 0, 0
+    inserted_patients = []
+    skipped_patients = []
     
     # Get existing phone numbers for this organization to check for duplicates
     existing_phones = set()
@@ -91,13 +93,24 @@ async def import_patients(
             full_name = f"{fname} {lname}".strip() if fname and lname else None
 
             if not fname or not lname or not phone or not full_name:
+                skipped_patients.append({
+                    "name": full_name or f"{fname or ''} {lname or ''}".strip(),
+                    "phone": phone,
+                    "dob": str(dob_val) if dob_val else None,
+                    "reason": "Missing required fields (first name, last name, or phone)"
+                })
                 skipped += 1
                 continue
 
             # Skip if phone number already exists in the same organization
             if phone in existing_phones:
                 logging.info(f"Skipping row {idx + 2}: Phone {phone} already exists in org {org_id}")
-                errors.append({"row": idx + 2, "error": f"Phone number {phone} already exists in this organization"})
+                skipped_patients.append({
+                    "name": full_name,
+                    "phone": phone,
+                    "dob": str(dob_val) if dob_val else None,
+                    "reason": "Phone number already exists in this organization"
+                })
                 skipped += 1
                 continue
 
@@ -120,18 +133,29 @@ async def import_patients(
                 db_session.add(patient)
                 db_session.commit()
                 db_session.refresh(patient)
-                inserted += 1
+            
+            inserted_patients.append({
+                "name": full_name,
+                "phone": phone,
+                "dob": str(dob_val) if dob_val else None,
+                "patient_id": gen_pid
+            })
+            inserted += 1
         except Exception as e:
-            errors.append({"row": idx + 2, "error": str(e)})
+            skipped_patients.append({
+                "name": f"{fname or ''} {lname or ''}".strip() if fname or lname else "Unknown",
+                "phone": phone if phone else "Unknown",
+                "dob": str(dob_val) if dob_val else None,
+                "reason": f"Error: {str(e)}"
+            })
             skipped += 1
 
     return {
         "org_id": org_id,
-        "inserted": inserted,
-        "skipped": skipped,
-        "errors": errors,
-        "dry_run": dry_run,
         "total_rows": len(df),
-        "required_headers": required_headers,
-        "id_pattern": "<org_id><YYMMDD><4-digit random>",
+        "inserted_count": inserted,
+        "skipped_count": skipped,
+        "inserted_patients": inserted_patients,
+        "skipped_patients": skipped_patients,
+        "dry_run": dry_run,
     }
