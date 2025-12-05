@@ -1,4 +1,4 @@
-from pydantic import BaseModel,EmailStr
+from pydantic import BaseModel, EmailStr, ConfigDict
 from typing import Optional, List
 from datetime import datetime
 
@@ -16,8 +16,7 @@ class OrgOut(BaseModel):
     logo: Optional[str]
     email: Optional[EmailStr] = None
 
-    class Config:
-        orm_mode = True
+    model_config = ConfigDict(from_attributes=True)
 
 class PatientCreate(BaseModel):
     org_id: int
@@ -67,8 +66,7 @@ class CallOut(BaseModel):
     agent: Optional[str] 
     twilio_call_sid: Optional[str] = None
 
-    class Config:
-        orm_mode = True
+    model_config = ConfigDict(from_attributes=True)
 
 class ReadingOut(BaseModel):
     id: int
@@ -80,8 +78,7 @@ class ReadingOut(BaseModel):
     recorded_at: Optional[datetime]
     raw_text: Optional[str]
 
-    class Config:
-        orm_mode = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class RoleCreate(BaseModel):
@@ -106,8 +103,7 @@ class RoleOut(BaseModel):
     address: Optional[str]
     created_at: Optional[datetime]
 
-    class Config:
-        orm_mode = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 # HMES Reading Schemas
@@ -139,8 +135,7 @@ class HMESReadingOut(BaseModel):
     created_at: datetime
     updated_at: datetime
 
-    class Config:
-        orm_mode = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class HMESReadingBulkCreate(BaseModel):
@@ -155,8 +150,7 @@ class PatientWithHMESReading(BaseModel):
     readings: dict  # JSON data
     reading_id: int
 
-    class Config:
-        orm_mode = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class EmergencyEventCreate(BaseModel):
@@ -176,5 +170,4 @@ class EmergencyEventOut(BaseModel):
     detector_info: dict | None
     created_at: datetime
 
-    class Config:
-        orm_mode = True
+    model_config = ConfigDict(from_attributes=True)

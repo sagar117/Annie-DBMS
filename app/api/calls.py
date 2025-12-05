@@ -616,7 +616,7 @@ def list_calls_by_patient(
     total_pages = (total + limit - 1) // limit if total > 0 else 0
     
     return {
-        "data": [schemas.CallOut.from_orm(row) for row in rows],
+        "data": [schemas.CallOut.model_validate(row) for row in rows],
         "pagination": {
             "page": page,
             "limit": limit,
