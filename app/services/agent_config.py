@@ -28,6 +28,15 @@ AGENT_CONFIG = {
         "first_speak": False,
         "send_sms_after_call": False
     },
+        "annie_survey": {
+        "dynamic_handler": "default_handler",
+        "hmes_context": False,
+        "temperature": 0.4,
+        "prompt": "You are a helpful AI nurse assisting a patient with RPM.",
+        "personalized_greeting": True,
+        "first_speak": True,
+        "send_sms_after_call": False
+    },
     "default": {
         "dynamic_handler": "default_handler",
         "hmes_context": False,

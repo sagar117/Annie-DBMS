@@ -574,19 +574,20 @@ def get_call_readings(call_id: int, persist_if_missing: bool = Query(True)):
         session.close()
 
 
-@router.get("/by-patient/{patient_id}", response_model=List[schemas.CallOut])
+@router.get("/by-patient/{patient_id}")
 def list_calls_by_patient(
     patient_id: int,
     date: Optional[_date] = Query(None, description="Filter by calendar date (YYYY-MM-DD)"),
     from_date: Optional[datetime] = Query(None, description="start_time >= (ISO datetime)"),
     to_date: Optional[datetime] = Query(None, description="end_time <= (ISO datetime)"),
     page: int = Query(1, ge=1),
-    limit: int = Query(50, ge=1, le=500),
+    limit: int = Query(10, ge=1, le=500),
     db_session: Session = Depends(get_db),
 ):
     """
     Return calls for a given patient (most recent first).
-    Supports: ?date=YYYY-MM-DD OR ?from_date=&to_date=, plus simple pagination.
+    Supports: ?date=YYYY-MM-DD OR ?from_date=&to_date=, plus pagination.
+    Returns: {data: [], pagination: {page, limit, total, total_pages}}
     """
     q = db_session.query(models.Call).filter(models.Call.patient_id == patient_id)
 
@@ -600,10 +601,26 @@ def list_calls_by_patient(
     if to_date:
         q = q.filter(models.Call.end_time <= to_date)
 
+    # Get total count
+    total = q.count()
+    
+    # Get paginated results
     rows = (
         q.order_by(models.Call.start_time.desc().nullslast(), models.Call.created_at.desc().nullslast())
          .offset((page - 1) * limit)
          .limit(limit)
          .all()
     )
-    return rows
+    
+    # Calculate total pages
+    total_pages = (total + limit - 1) // limit if total > 0 else 0
+    
+    return {
+        "data": [schemas.CallOut.from_orm(row) for row in rows],
+        "pagination": {
+            "page": page,
+            "limit": limit,
+            "total": total,
+            "total_pages": total_pages
+        }
+    }
