@@ -100,7 +100,7 @@ def get_questionnaire_report(
                 "patient_name": row.patient_name,
                 "org_id": row.org_id,
                 "call_id": row.call_id,
-                "date": row.date.isoformat() if row.date else None,
+                "date": str(row.date) if row.date else None,
                 "recorded_at": row.recorded_at.isoformat() if row.recorded_at else None,
                 "questionnaire": questionnaire,
                 "summary": {
