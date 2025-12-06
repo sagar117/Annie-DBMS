@@ -23,10 +23,12 @@ from app.api import email_transcripts  # add import
 from app.api import auth
 from app.api import patients_import
 from app.api import emergency
+from app.api import reports
 app.include_router(patients_import.router)
 app.include_router(auth.router)
 app.include_router(email_transcripts.router)  # include router
 app.include_router(emergency.router)
+app.include_router(reports.router)
 
 
 # CORS (adjust allowed_origins for production)
