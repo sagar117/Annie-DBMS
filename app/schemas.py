@@ -1,6 +1,6 @@
 from pydantic import BaseModel, EmailStr, ConfigDict
 from typing import Optional, List
-from datetime import datetime
+from datetime import datetime, date
 
 class OrgCreate(BaseModel):
     name: str
@@ -169,5 +169,44 @@ class EmergencyEventOut(BaseModel):
     signal_text: str | None
     detector_info: dict | None
     created_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+# ToDo Schemas
+class TodoCreate(BaseModel):
+    task_name: str
+    task_details: Optional[str] = None
+    task_type: Optional[str] = None
+    priority: Optional[str] = None
+    duedate: Optional[date] = None
+    deadline: Optional[datetime] = None
+    reminder: bool = False
+    action: Optional[str] = None
+
+
+class TodoUpdate(BaseModel):
+    task_name: Optional[str] = None
+    task_details: Optional[str] = None
+    task_type: Optional[str] = None
+    priority: Optional[str] = None
+    duedate: Optional[date] = None
+    deadline: Optional[datetime] = None
+    reminder: Optional[bool] = None
+    action: Optional[str] = None
+
+
+class TodoOut(BaseModel):
+    id: int
+    task_name: str
+    task_details: Optional[str]
+    task_type: Optional[str]
+    priority: Optional[str]
+    duedate: Optional[date]
+    deadline: Optional[datetime]
+    reminder: bool
+    action: Optional[str]
+    created_at: datetime
+    updated_at: datetime
 
     model_config = ConfigDict(from_attributes=True)

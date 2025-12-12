@@ -9,6 +9,10 @@ load_dotenv()
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 
+# Initialize ToDo database
+from app import db_todo
+db_todo.init_db()
+
 #from app.api import email_transcripts  # add import
 
 #app.include_router(email_transcripts.router)  # include router
@@ -24,11 +28,13 @@ from app.api import auth
 from app.api import patients_import
 from app.api import emergency
 from app.api import reports
+from app.api import todo
 app.include_router(patients_import.router)
 app.include_router(auth.router)
 app.include_router(email_transcripts.router)  # include router
 app.include_router(emergency.router)
 app.include_router(reports.router)
+app.include_router(todo.router)
 
 
 # CORS (adjust allowed_origins for production)
