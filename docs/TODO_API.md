@@ -36,7 +36,8 @@ Content-Type: application/json
   "deadline": "2025-12-15T17:00:00",
   "reminder": true,
   "action": "pending",
-  "isBookable": true
+  "isBookable": true,
+  "bookingType": "flight"
 }
 ```
 
@@ -50,6 +51,7 @@ Content-Type: application/json
 - `reminder` (optional) - Boolean flag for reminder (default: false)
 - `action` (optional) - Current action/status (e.g., "pending", "in_progress", "completed")
 - `isBookable` (optional) - Boolean flag indicating if task is bookable (default: false)
+- `bookingType` (optional) - Type of booking (e.g., "flight", "hotel", "restaurant", "appointment")
 
 **Response:** `200 OK`
 ```json
@@ -64,6 +66,7 @@ Content-Type: application/json
   "reminder": true,
   "action": "pending",
   "isBookable": true,
+  "bookingType": "flight",
   "created_at": "2025-12-13T10:30:00",
   "updated_at": "2025-12-13T10:30:00"
 }
@@ -82,7 +85,8 @@ curl -X POST "http://localhost:5000/api/todo/" \
     "deadline": "2025-12-15T17:00:00",
     "reminder": true,
     "action": "pending",
-    "isBookable": true
+    "isBookable": true,
+    "bookingType": "flight"
   }'
 ```
 
@@ -114,6 +118,7 @@ Retrieve a list of all todo tasks with optional filters.
     "reminder": true,
     "action": "pending",
     "isBookable": true,
+    "bookingType": "flight",
     "created_at": "2025-12-13T10:30:00",
     "updated_at": "2025-12-13T10:30:00"
   },
@@ -128,6 +133,7 @@ Retrieve a list of all todo tasks with optional filters.
     "reminder": false,
     "action": "pending",
     "isBookable": false,
+    "bookingType": null,
     "created_at": "2025-12-13T11:00:00",
     "updated_at": "2025-12-13T11:00:00"
   }
@@ -181,6 +187,7 @@ Retrieve a specific todo task by its ID.
   "reminder": true,
   "action": "pending",
   "isBookable": true,
+  "bookingType": "flight",
   "created_at": "2025-12-13T10:30:00",
   "updated_at": "2025-12-13T10:30:00"
 }
@@ -237,6 +244,7 @@ All fields are optional. Only include fields you want to update.
   "reminder": false,
   "action": "completed",
   "isBookable": true,
+  "bookingType": "flight",
   "created_at": "2025-12-13T10:30:00",
   "updated_at": "2025-12-13T15:45:00"
 }
@@ -326,6 +334,7 @@ curl -X DELETE "http://localhost:5000/api/todo/1"
   "reminder": "boolean - Reminder flag (default: false)",
   "action": "string - Current status/action (optional)",
   "isBookable": "boolean - Bookable flag (default: false)",
+  "bookingType": "string - Type of booking like flight, hotel, restaurant, appointment (optional)",
   "created_at": "datetime - Creation timestamp",
   "updated_at": "datetime - Last update timestamp"
 }
@@ -347,7 +356,8 @@ curl -X POST "http://localhost:5000/api/todo/" \
     "duedate": "2025-12-16",
     "reminder": true,
     "action": "pending",
-    "isBookable": true
+    "isBookable": true,
+    "bookingType": "hotel"
   }'
 ```
 
@@ -425,7 +435,8 @@ curl -X POST "http://localhost:5000/api/todo/" \
     "duedate": "2025-12-20",
     "reminder": true,
     "action": "pending",
-    "isBookable": false
+    "isBookable": false,
+    "bookingType": null
   }'
 # Returns: {"id": 10, ...}
 ```

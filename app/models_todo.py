@@ -16,5 +16,6 @@ class Todo(Base):
     reminder = Column(Boolean, default=False)
     action = Column(String, nullable=True)
     isBookable = Column(Boolean, default=False)
+    bookingType = Column(String, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
