@@ -1,5 +1,5 @@
 # app/models_todo.py
-from sqlalchemy import Column, Integer, String, Text, Date, DateTime, Boolean
+from sqlalchemy import Column, Integer, String, Text, Date, DateTime, Boolean, JSON
 from datetime import datetime
 from app.db_todo import Base
 
@@ -17,6 +17,6 @@ class Todo(Base):
     action = Column(String, nullable=True)
     isBookable = Column(Boolean, default=False)
     bookingType = Column(String, nullable=True)
-    bookingDetails = Column(Text, nullable=True)
+    bookingDetails = Column(JSON, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)

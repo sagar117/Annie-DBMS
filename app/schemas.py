@@ -1,5 +1,5 @@
 from pydantic import BaseModel, EmailStr, ConfigDict
-from typing import Optional, List
+from typing import Optional, List, Dict, Any
 from datetime import datetime, date
 
 class OrgCreate(BaseModel):
@@ -185,7 +185,7 @@ class TodoCreate(BaseModel):
     action: Optional[str] = None
     isBookable: bool = False
     bookingType: Optional[str] = None
-    bookingDetails: Optional[str] = None
+    bookingDetails: Optional[Dict[str, Any]] = None
 
 
 class TodoUpdate(BaseModel):
@@ -199,7 +199,7 @@ class TodoUpdate(BaseModel):
     action: Optional[str] = None
     isBookable: Optional[bool] = None
     bookingType: Optional[str] = None
-    bookingDetails: Optional[str] = None
+    bookingDetails: Optional[Dict[str, Any]] = None
 
 
 class TodoOut(BaseModel):
@@ -214,7 +214,7 @@ class TodoOut(BaseModel):
     action: Optional[str]
     isBookable: bool
     bookingType: Optional[str]
-    bookingDetails: Optional[str]
+    bookingDetails: Optional[Dict[str, Any]]
     created_at: datetime
     updated_at: datetime
 
