@@ -1,0 +1,468 @@
+# ToDo API Documentation
+
+## Base URL
+```
+https://app.carify.health
+```
+
+---
+
+## Overview
+
+The ToDo API provides endpoints to manage tasks with features like task name, details, type, priority, due dates, deadlines, reminders, and actions. The API uses a separate database (`todo.db`) from the main application.
+
+---
+
+## Endpoints
+
+### 1. Create Todo
+Create a new todo task.
+
+**Endpoint:** `POST /api/todo/`
+
+**Request Headers:**
+```
+Content-Type: application/json
+```
+
+**Request Body:**
+```json
+{
+  "task_name": "Book flight to New York",
+  "task_details": "Book round trip flight for vacation from Dec 20 to Dec 27, check for best prices",
+  "task_type": "travel",
+  "priority": "high",
+  "duedate": "2025-12-15",
+  "deadline": "2025-12-15T17:00:00",
+  "reminder": true,
+  "action": "pending",
+  "isBookable": true
+}
+```
+
+**Field Descriptions:**
+- `task_name` (required) - Name/title of the task
+- `task_details` (optional) - Detailed description of the task
+- `task_type` (optional) - Category/type of task (e.g., "travel", "shopping", "personal", "work", "meeting")
+- `priority` (optional) - Priority level (e.g., "high", "medium", "low")
+- `duedate` (optional) - Due date (YYYY-MM-DD format)
+- `deadline` (optional) - Deadline with time (ISO datetime format)
+- `reminder` (optional) - Boolean flag for reminder (default: false)
+- `action` (optional) - Current action/status (e.g., "pending", "in_progress", "completed")
+- `isBookable` (optional) - Boolean flag indicating if task is bookable (default: false)
+
+**Response:** `200 OK`
+```json
+{
+  "id": 1,
+  "task_name": "Book flight to New York",
+  "task_details": "Book round trip flight for vacation from Dec 20 to Dec 27, check for best prices",
+  "task_type": "travel",
+  "priority": "high",
+  "duedate": "2025-12-15",
+  "deadline": "2025-12-15T17:00:00",
+  "reminder": true,
+  "action": "pending",
+  "isBookable": true,
+  "created_at": "2025-12-13T10:30:00",
+  "updated_at": "2025-12-13T10:30:00"
+}
+```
+
+**cURL Example:**
+```bash
+curl -X POST "http://localhost:5000/api/todo/" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "task_name": "Book flight to New York",
+    "task_details": "Book round trip flight for vacation",
+    "task_type": "travel",
+    "priority": "high",
+    "duedate": "2025-12-15",
+    "deadline": "2025-12-15T17:00:00",
+    "reminder": true,
+    "action": "pending",
+    "isBookable": true
+  }'
+```
+
+---
+
+### 2. List Todos
+Retrieve a list of all todo tasks with optional filters.
+
+**Endpoint:** `GET /api/todo/`
+
+**Query Parameters:**
+- `task_type` (optional) - Filter by task type
+- `priority` (optional) - Filter by priority
+- `reminder` (optional) - Filter by reminder status (true/false)
+- `page` (optional, default: 1) - Page number for pagination
+- `limit` (optional, default: 50) - Number of items per page (max: 500)
+
+**Response:** `200 OK`
+```json
+[
+  {
+    "id": 1,
+    "task_name": "Book flight to New York",
+    "task_details": "Book round trip flight for vacation",
+    "task_type": "travel",
+    "priority": "high",
+    "duedate": "2025-12-15",
+    "deadline": "2025-12-15T17:00:00",
+    "reminder": true,
+    "action": "pending",
+    "isBookable": true,
+    "created_at": "2025-12-13T10:30:00",
+    "updated_at": "2025-12-13T10:30:00"
+  },
+  {
+    "id": 2,
+    "task_name": "Buy groceries",
+    "task_details": "Get milk, eggs, bread, vegetables, and fruits from supermarket",
+    "task_type": "shopping",
+    "priority": "medium",
+    "duedate": "2025-12-14",
+    "deadline": "2025-12-14T16:00:00",
+    "reminder": false,
+    "action": "pending",
+    "isBookable": false,
+    "created_at": "2025-12-13T11:00:00",
+    "updated_at": "2025-12-13T11:00:00"
+  }
+]
+```
+
+**cURL Examples:**
+
+Get all todos:
+```bash
+curl -X GET "http://localhost:5000/api/todo/"
+```
+
+Filter by priority:
+```bash
+curl -X GET "http://localhost:5000/api/todo/?priority=high"
+```
+
+Filter by task type and reminder:
+```bash
+curl -X GET "http://localhost:5000/api/todo/?task_type=travel&reminder=true"
+```
+
+With pagination:
+```bash
+curl -X GET "http://localhost:5000/api/todo/?page=1&limit=20"
+```
+
+**Note:** Results are ordered by due date (soonest first), then by priority.
+
+---
+
+### 3. Get Todo by ID
+Retrieve a specific todo task by its ID.
+
+**Endpoint:** `GET /api/todo/{todo_id}`
+
+**Path Parameters:**
+- `todo_id` (integer, required) - The ID of the todo
+
+**Response:** `200 OK`
+```json
+{
+  "id": 1,
+  "task_name": "Book flight to New York",
+  "task_details": "Book round trip flight for vacation",
+  "task_type": "travel",
+  "priority": "high",
+  "duedate": "2025-12-15",
+  "deadline": "2025-12-15T17:00:00",
+  "reminder": true,
+  "action": "pending",
+  "isBookable": true,
+  "created_at": "2025-12-13T10:30:00",
+  "updated_at": "2025-12-13T10:30:00"
+}
+```
+
+**Error Response:** `404 Not Found`
+```json
+{
+  "detail": "Todo not found"
+}
+```
+
+**cURL Example:**
+```bash
+curl -X GET "http://localhost:5000/api/todo/1"
+```
+
+---
+
+### 4. Update Todo
+Update an existing todo task. Only provide fields you want to update.
+
+**Endpoint:** `PUT /api/todo/{todo_id}`
+
+**Path Parameters:**
+- `todo_id` (integer, required) - The ID of the todo
+
+**Request Headers:**
+```
+Content-Type: application/json
+```
+
+**Request Body:**
+All fields are optional. Only include fields you want to update.
+
+```json
+{
+  "action": "completed",
+  "reminder": false,
+  "priority": "low"
+}
+```
+
+**Response:** `200 OK`
+```json
+{
+  "id": 1,
+  "task_name": "Book flight to New York",
+  "task_details": "Book round trip flight for vacation",
+  "task_type": "travel",
+  "priority": "low",
+  "duedate": "2025-12-15",
+  "deadline": "2025-12-15T17:00:00",
+  "reminder": false,
+  "action": "completed",
+  "isBookable": true,
+  "created_at": "2025-12-13T10:30:00",
+  "updated_at": "2025-12-13T15:45:00"
+}
+```
+
+**Error Response:** `404 Not Found`
+```json
+{
+  "detail": "Todo not found"
+}
+```
+
+**cURL Examples:**
+
+Mark as completed:
+```bash
+curl -X PUT "http://localhost:5000/api/todo/1" \
+  -H "Content-Type: application/json" \
+  -d '{"action": "completed"}'
+```
+
+Update priority and reminder:
+```bash
+curl -X PUT "http://localhost:5000/api/todo/1" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "priority": "high",
+    "reminder": true
+  }'
+```
+
+Update due date:
+```bash
+curl -X PUT "http://localhost:5000/api/todo/1" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "duedate": "2025-12-20",
+    "deadline": "2025-12-20T18:00:00"
+  }'
+```
+
+---
+
+### 5. Delete Todo
+Delete a todo task.
+
+**Endpoint:** `DELETE /api/todo/{todo_id}`
+
+**Path Parameters:**
+- `todo_id` (integer, required) - The ID of the todo
+
+**Response:** `200 OK`
+```json
+{
+  "message": "Todo deleted successfully",
+  "todo_id": 1,
+  "task_name": "Book flight to New York"
+}
+```
+
+**Error Response:** `404 Not Found`
+```json
+{
+  "detail": "Todo not found"
+}
+```
+
+**cURL Example:**
+```bash
+curl -X DELETE "http://localhost:5000/api/todo/1"
+```
+
+---
+
+## Data Model
+
+### Todo Object
+```json
+{
+  "id": "integer - Unique identifier",
+  "task_name": "string - Task name (required)",
+  "task_details": "string - Detailed description (optional)",
+  "task_type": "string - Task category/type (optional)",
+  "priority": "string - Priority level (optional)",
+  "duedate": "date - Due date YYYY-MM-DD (optional)",
+  "deadline": "datetime - Deadline with time ISO format (optional)",
+  "reminder": "boolean - Reminder flag (default: false)",
+  "action": "string - Current status/action (optional)",
+  "isBookable": "boolean - Bookable flag (default: false)",
+  "created_at": "datetime - Creation timestamp",
+  "updated_at": "datetime - Last update timestamp"
+}
+```
+
+---
+
+## Common Use Cases
+
+### 1. Create a Travel Task
+```bash
+curl -X POST "http://localhost:5000/api/todo/" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "task_name": "Book hotel in Paris",
+    "task_details": "Reserve 3-star hotel near Eiffel Tower for 5 nights",
+    "task_type": "travel",
+    "priority": "high",
+    "duedate": "2025-12-16",
+    "reminder": true,
+    "action": "pending",
+    "isBookable": true
+  }'
+```
+
+### 2. Get All High Priority Tasks
+```bash
+curl -X GET "http://localhost:5000/api/todo/?priority=high"
+```
+
+### 3. Get All Tasks with Reminders
+```bash
+curl -X GET "http://localhost:5000/api/todo/?reminder=true"
+```
+
+### 4. Mark Task as Completed
+```bash
+curl -X PUT "http://localhost:5000/api/todo/5" \
+  -H "Content-Type: application/json" \
+  -d '{"action": "completed"}'
+```
+
+### 5. Update Task Priority
+```bash
+curl -X PUT "http://localhost:5000/api/todo/5" \
+  -H "Content-Type: application/json" \
+  -d '{"priority": "urgent"}'
+```
+
+---
+
+## Error Responses
+
+### 404 Not Found
+```json
+{
+  "detail": "Todo not found"
+}
+```
+
+### 422 Validation Error
+```json
+{
+  "detail": [
+    {
+      "loc": ["body", "task_name"],
+      "msg": "field required",
+      "type": "value_error.missing"
+    }
+  ]
+}
+```
+
+---
+
+## Database Information
+
+- **Database:** `todo.db` (SQLite)
+- **Location:** Root directory of the project
+- **Separate from main database:** Yes (uses separate database connection)
+- **Auto-initialization:** Yes (created automatically on server startup)
+
+---
+
+## Example Workflow
+
+### Creating and Managing a Task Lifecycle
+
+1. **Create a task:**
+```bash
+curl -X POST "http://localhost:5000/api/todo/" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "task_name": "Renew car insurance",
+    "task_type": "personal",
+    "priority": "medium",
+    "duedate": "2025-12-20",
+    "reminder": true,
+    "action": "pending",
+    "isBookable": false
+  }'
+# Returns: {"id": 10, ...}
+```
+
+2. **Mark as in progress:**
+```bash
+curl -X PUT "http://localhost:5000/api/todo/10" \
+  -H "Content-Type: application/json" \
+  -d '{"action": "in_progress"}'
+```
+
+3. **Update priority:**
+```bash
+curl -X PUT "http://localhost:5000/api/todo/10" \
+  -H "Content-Type: application/json" \
+  -d '{"priority": "high"}'
+```
+
+4. **Mark as completed:**
+```bash
+curl -X PUT "http://localhost:5000/api/todo/10" \
+  -H "Content-Type: application/json" \
+  -d '{"action": "completed", "reminder": false}'
+```
+
+5. **Delete task (optional):**
+```bash
+curl -X DELETE "http://localhost:5000/api/todo/10"
+```
+
+---
+
+## Notes
+
+1. All date fields should be in `YYYY-MM-DD` format
+2. All datetime fields should be in ISO format (e.g., `2025-12-15T17:00:00`)
+3. The `updated_at` field is automatically updated on every PUT request
+4. Tasks are automatically sorted by due date (soonest first) when listing
+5. Use the `reminder` flag to mark tasks that need notification/alert systems
+6. The `action` field can be used to track task status (e.g., "pending", "in_progress", "completed", "cancelled")
