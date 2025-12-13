@@ -17,5 +17,6 @@ class Todo(Base):
     action = Column(String, nullable=True)
     isBookable = Column(Boolean, default=False)
     bookingType = Column(String, nullable=True)
+    bookingDetails = Column(Text, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)

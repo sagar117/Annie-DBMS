@@ -37,7 +37,8 @@ Content-Type: application/json
   "reminder": true,
   "action": "pending",
   "isBookable": true,
-  "bookingType": "flight"
+  "bookingType": "flight",
+  "bookingDetails": "Departure: JFK to LGA, Return: LGA to JFK, Airlines: Delta/United, Budget: $500-800"
 }
 ```
 
@@ -52,6 +53,7 @@ Content-Type: application/json
 - `action` (optional) - Current action/status (e.g., "pending", "in_progress", "completed")
 - `isBookable` (optional) - Boolean flag indicating if task is bookable (default: false)
 - `bookingType` (optional) - Type of booking (e.g., "flight", "hotel", "restaurant", "appointment")
+- `bookingDetails` (optional) - Additional details about the booking (e.g., confirmation number, preferences, notes)
 
 **Response:** `200 OK`
 ```json
@@ -67,6 +69,7 @@ Content-Type: application/json
   "action": "pending",
   "isBookable": true,
   "bookingType": "flight",
+  "bookingDetails": "Departure: JFK to LGA, Return: LGA to JFK, Airlines: Delta/United, Budget: $500-800",
   "created_at": "2025-12-13T10:30:00",
   "updated_at": "2025-12-13T10:30:00"
 }
@@ -86,7 +89,8 @@ curl -X POST "http://localhost:5000/api/todo/" \
     "reminder": true,
     "action": "pending",
     "isBookable": true,
-    "bookingType": "flight"
+    "bookingType": "flight",
+    "bookingDetails": "Departure: JFK to LGA, Airlines: Delta/United"
   }'
 ```
 
@@ -119,6 +123,7 @@ Retrieve a list of all todo tasks with optional filters.
     "action": "pending",
     "isBookable": true,
     "bookingType": "flight",
+    "bookingDetails": "Departure: JFK to LGA, Airlines: Delta/United",
     "created_at": "2025-12-13T10:30:00",
     "updated_at": "2025-12-13T10:30:00"
   },
@@ -134,6 +139,7 @@ Retrieve a list of all todo tasks with optional filters.
     "action": "pending",
     "isBookable": false,
     "bookingType": null,
+    "bookingDetails": null,
     "created_at": "2025-12-13T11:00:00",
     "updated_at": "2025-12-13T11:00:00"
   }
@@ -188,6 +194,7 @@ Retrieve a specific todo task by its ID.
   "action": "pending",
   "isBookable": true,
   "bookingType": "flight",
+  "bookingDetails": "Departure: JFK to LGA, Airlines: Delta/United",
   "created_at": "2025-12-13T10:30:00",
   "updated_at": "2025-12-13T10:30:00"
 }
@@ -245,6 +252,7 @@ All fields are optional. Only include fields you want to update.
   "action": "completed",
   "isBookable": true,
   "bookingType": "flight",
+  "bookingDetails": "Departure: JFK to LGA, Airlines: Delta/United",
   "created_at": "2025-12-13T10:30:00",
   "updated_at": "2025-12-13T15:45:00"
 }
@@ -335,6 +343,7 @@ curl -X DELETE "http://localhost:5000/api/todo/1"
   "action": "string - Current status/action (optional)",
   "isBookable": "boolean - Bookable flag (default: false)",
   "bookingType": "string - Type of booking like flight, hotel, restaurant, appointment (optional)",
+  "bookingDetails": "string - Additional booking details like confirmation number, preferences, notes (optional)",
   "created_at": "datetime - Creation timestamp",
   "updated_at": "datetime - Last update timestamp"
 }
@@ -357,7 +366,8 @@ curl -X POST "http://localhost:5000/api/todo/" \
     "reminder": true,
     "action": "pending",
     "isBookable": true,
-    "bookingType": "hotel"
+    "bookingType": "hotel",
+    "bookingDetails": "Check-in: Dec 20, Check-out: Dec 25, Room: Double, Budget: €150/night"
   }'
 ```
 

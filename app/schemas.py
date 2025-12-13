@@ -185,6 +185,7 @@ class TodoCreate(BaseModel):
     action: Optional[str] = None
     isBookable: bool = False
     bookingType: Optional[str] = None
+    bookingDetails: Optional[str] = None
 
 
 class TodoUpdate(BaseModel):
@@ -198,6 +199,7 @@ class TodoUpdate(BaseModel):
     action: Optional[str] = None
     isBookable: Optional[bool] = None
     bookingType: Optional[str] = None
+    bookingDetails: Optional[str] = None
 
 
 class TodoOut(BaseModel):
@@ -212,6 +214,7 @@ class TodoOut(BaseModel):
     action: Optional[str]
     isBookable: bool
     bookingType: Optional[str]
+    bookingDetails: Optional[str]
     created_at: datetime
     updated_at: datetime
 
