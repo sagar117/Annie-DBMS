@@ -2,6 +2,31 @@ from pydantic import BaseModel, EmailStr, ConfigDict
 from typing import Optional, List, Dict, Any
 from datetime import datetime, date
 
+# User Schemas
+class UserCreate(BaseModel):
+    google_id: str
+    email: str
+    name: Optional[str] = None
+    given_name: Optional[str] = None
+    family_name: Optional[str] = None
+    picture: Optional[str] = None
+    locale: Optional[str] = None
+
+class UserOut(BaseModel):
+    id: int
+    google_id: str
+    email: str
+    name: Optional[str]
+    given_name: Optional[str]
+    family_name: Optional[str]
+    picture: Optional[str]
+    locale: Optional[str]
+    is_active: bool
+    created_at: datetime
+    updated_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
 class OrgCreate(BaseModel):
     name: str
     address: Optional[str] = None
@@ -175,6 +200,7 @@ class EmergencyEventOut(BaseModel):
 
 # ToDo Schemas
 class TodoCreate(BaseModel):
+    userid: int
     task_name: str
     task_details: Optional[str] = None
     task_type: Optional[str] = None
@@ -204,6 +230,7 @@ class TodoUpdate(BaseModel):
 
 class TodoOut(BaseModel):
     id: int
+    userid: int
     task_name: str
     task_details: Optional[str]
     task_type: Optional[str]

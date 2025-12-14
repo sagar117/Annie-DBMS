@@ -34,6 +34,7 @@ def create_todo(todo: schemas.TodoCreate, db_session: Session = Depends(get_db))
 
 @router.get("/", response_model=List[schemas.TodoOut])
 def list_todos(
+    userid: Optional[int] = Query(None, description="Filter by user ID"),
     task_type: Optional[str] = Query(None, description="Filter by task type"),
     priority: Optional[str] = Query(None, description="Filter by priority"),
     reminder: Optional[bool] = Query(None, description="Filter by reminder"),
@@ -43,9 +44,12 @@ def list_todos(
 ):
     """
     List all todo tasks with optional filters.
+    Filter by userid to get tasks for a specific user.
     """
     q = db_session.query(models_todo.Todo)
     
+    if userid:
+        q = q.filter(models_todo.Todo.userid == userid)
     if task_type:
         q = q.filter(models_todo.Todo.task_type == task_type)
     if priority:
@@ -61,11 +65,17 @@ def list_todos(
 
 
 @router.get("/{todo_id}", response_model=schemas.TodoOut)
-def get_todo(todo_id: int, db_session: Session = Depends(get_db)):
+def get_todo(todo_id: int, userid: Optional[int] = Query(None, description="Filter by user ID"), db_session: Session = Depends(get_db)):
     """
     Get a specific todo task by ID.
+    Optionally filter by userid to ensure user owns the task.
     """
-    todo = db_session.query(models_todo.Todo).filter(models_todo.Todo.id == todo_id).first()
+    q = db_session.query(models_todo.Todo).filter(models_todo.Todo.id == todo_id)
+    
+    if userid:
+        q = q.filter(models_todo.Todo.userid == userid)
+    
+    todo = q.first()
     if not todo:
         raise HTTPException(status_code=404, detail="Todo not found")
     return todo
@@ -75,12 +85,19 @@ def get_todo(todo_id: int, db_session: Session = Depends(get_db)):
 def update_todo(
     todo_id: int,
     todo_update: schemas.TodoUpdate,
+    userid: Optional[int] = Query(None, description="Filter by user ID for security"),
     db_session: Session = Depends(get_db)
 ):
     """
     Update a todo task.
+    Optionally filter by userid to ensure user owns the task.
     """
-    todo = db_session.query(models_todo.Todo).filter(models_todo.Todo.id == todo_id).first()
+    q = db_session.query(models_todo.Todo).filter(models_todo.Todo.id == todo_id)
+    
+    if userid:
+        q = q.filter(models_todo.Todo.userid == userid)
+    
+    todo = q.first()
     if not todo:
         raise HTTPException(status_code=404, detail="Todo not found")
     
@@ -95,11 +112,17 @@ def update_todo(
 
 
 @router.delete("/{todo_id}", response_model=dict)
-def delete_todo(todo_id: int, db_session: Session = Depends(get_db)):
+def delete_todo(todo_id: int, userid: Optional[int] = Query(None, description="Filter by user ID for security"), db_session: Session = Depends(get_db)):
     """
     Delete a todo task.
+    Optionally filter by userid to ensure user owns the task.
     """
-    todo = db_session.query(models_todo.Todo).filter(models_todo.Todo.id == todo_id).first()
+    q = db_session.query(models_todo.Todo).filter(models_todo.Todo.id == todo_id)
+    
+    if userid:
+        q = q.filter(models_todo.Todo.userid == userid)
+    
+    todo = q.first()
     if not todo:
         raise HTTPException(status_code=404, detail="Todo not found")
     

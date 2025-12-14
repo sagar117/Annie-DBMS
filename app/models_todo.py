@@ -1,5 +1,5 @@
 # app/models_todo.py
-from sqlalchemy import Column, Integer, String, Text, Date, DateTime, Boolean, JSON
+from sqlalchemy import Column, Integer, String, Text, Date, DateTime, Boolean, JSON, ForeignKey
 from datetime import datetime
 from app.db_todo import Base
 
@@ -7,6 +7,7 @@ class Todo(Base):
     __tablename__ = "todo"
 
     id = Column(Integer, primary_key=True, index=True)
+    userid = Column(Integer, ForeignKey('users.id'), nullable=False, index=True)
     task_name = Column(String, nullable=False)
     task_details = Column(Text, nullable=True)
     task_type = Column(String, nullable=True)
