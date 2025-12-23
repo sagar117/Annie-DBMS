@@ -762,8 +762,18 @@ async def bridge_ws(ws, path_arg: str = None):
                                 if functions_list and len(functions_list) > 0:
                                     func = functions_list[0]
                                     function_name = func.get("name")
-                                    input_data = func.get("arguments", {})
-                                    function_call_id = func.get("call_id") or function_call_id
+                                    arguments_raw = func.get("arguments", {})
+                                    function_call_id = func.get("id") or func.get("call_id") or function_call_id
+                                    
+                                    # Parse arguments if it's a JSON string
+                                    if isinstance(arguments_raw, str):
+                                        try:
+                                            input_data = json.loads(arguments_raw)
+                                        except Exception as e:
+                                            print(f"[function_call] Failed to parse arguments JSON: {e}")
+                                            input_data = {}
+                                    else:
+                                        input_data = arguments_raw
                                 
                                 print(f"[function_call] Received request: function={function_name} call_id={function_call_id} input={input_data}")
                                 print(f"[function_call] Full message: {decoded}")
@@ -784,10 +794,12 @@ async def bridge_ws(ws, path_arg: str = None):
                                     print(f"[function_call] Sent response for call_id={function_call_id}")
                                 except Exception as e:
                                     print(f"[function_call] Error executing {function_name}: {e}")
+                                    import traceback
+                                    traceback.print_exc()
                                     error_response = {
                                         "type": "FunctionCallResponse",
                                         "function_call_id": function_call_id,
-                                        "output": {"error": str(e)}
+                                        "output": {"success": False, "error": str(e)}
                                     }
                                     await sts_ws.send(json.dumps(error_response))
                                 continue
