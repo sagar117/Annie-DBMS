@@ -28,6 +28,7 @@ Content-Type: application/json
 **Request Body:**
 ```json
 {
+  "userid": 1,
   "task_name": "Book flight to New York",
   "task_details": "Book round trip flight for vacation from Dec 20 to Dec 27, check for best prices",
   "task_type": "travel",
@@ -64,6 +65,7 @@ Content-Type: application/json
 ```
 
 **Field Descriptions:**
+- `userid` (required) - User ID from Google SSO login (links task to user)
 - `task_name` (required) - Name/title of the task
 - `task_details` (optional) - Detailed description of the task
 - `task_type` (optional) - Category/type of task (e.g., "travel", "shopping", "personal", "work", "meeting")
@@ -80,6 +82,7 @@ Content-Type: application/json
 ```json
 {
   "id": 1,
+  "userid": 1,
   "task_name": "Book flight to New York",
   "task_details": "Book round trip flight for vacation from Dec 20 to Dec 27, check for best prices",
   "task_type": "travel",
@@ -118,6 +121,7 @@ Content-Type: application/json
 curl -X POST "http://localhost:5000/api/todo/" \
   -H "Content-Type: application/json" \
   -d '{
+    "userid": 1,
     "task_name": "Book flight to New York",
     "task_details": "Book round trip flight for vacation",
     "task_type": "travel",
@@ -145,6 +149,7 @@ Retrieve a list of all todo tasks with optional filters.
 **Endpoint:** `GET /api/todo/`
 
 **Query Parameters:**
+- `userid` (optional) - **Filter by user ID to get only user's tasks (recommended for security)**
 - `task_type` (optional) - Filter by task type
 - `priority` (optional) - Filter by priority
 - `reminder` (optional) - Filter by reminder status (true/false)
@@ -156,6 +161,7 @@ Retrieve a list of all todo tasks with optional filters.
 [
   {
     "id": 1,
+    "userid": 1,
     "task_name": "Book flight to New York",
     "task_details": "Book round trip flight for vacation",
     "task_type": "travel",
@@ -176,6 +182,7 @@ Retrieve a list of all todo tasks with optional filters.
   },
   {
     "id": 2,
+    "userid": 1,
     "task_name": "Buy groceries",
     "task_details": "Get milk, eggs, bread, vegetables, and fruits from supermarket",
     "task_type": "shopping",
@@ -195,19 +202,24 @@ Retrieve a list of all todo tasks with optional filters.
 
 **cURL Examples:**
 
-Get all todos:
+Get all todos for a specific user (recommended):
+```bash
+curl -X GET "http://localhost:5000/api/todo/?userid=1"
+```
+
+Get all todos (all users):
 ```bash
 curl -X GET "http://localhost:5000/api/todo/"
 ```
 
-Filter by priority:
+Filter by priority for a specific user:
 ```bash
-curl -X GET "http://localhost:5000/api/todo/?priority=high"
+curl -X GET "http://localhost:5000/api/todo/?userid=1&priority=high"
 ```
 
-Filter by task type and reminder:
+Filter by task type and reminder for a specific user:
 ```bash
-curl -X GET "http://localhost:5000/api/todo/?task_type=travel&reminder=true"
+curl -X GET "http://localhost:5000/api/todo/?userid=1&task_type=travel&reminder=true"
 ```
 
 With pagination:
@@ -227,10 +239,14 @@ Retrieve a specific todo task by its ID.
 **Path Parameters:**
 - `todo_id` (integer, required) - The ID of the todo
 
+**Query Parameters:**
+- `userid` (optional) - **Filter by user ID to ensure user owns the task (recommended for security)**
+
 **Response:** `200 OK`
 ```json
 {
   "id": 1,
+  "userid": 1,
   "task_name": "Book flight to New York",
   "task_details": "Book round trip flight for vacation",
   "task_type": "travel",
@@ -259,6 +275,10 @@ Retrieve a specific todo task by its ID.
 
 **cURL Example:**
 ```bash
+# Get todo and verify user owns it (recommended)
+curl -X GET "http://localhost:5000/api/todo/1?userid=1"
+
+# Get todo without user verification
 curl -X GET "http://localhost:5000/api/todo/1"
 ```
 
@@ -271,6 +291,9 @@ Update an existing todo task. Only provide fields you want to update.
 
 **Path Parameters:**
 - `todo_id` (integer, required) - The ID of the todo
+
+**Query Parameters:**
+- `userid` (optional) - **Filter by user ID to ensure user owns the task (recommended for security)**
 
 **Request Headers:**
 ```
@@ -292,6 +315,7 @@ All fields are optional. Only include fields you want to update.
 ```json
 {
   "id": 1,
+  "userid": 1,
   "task_name": "Book flight to New York",
   "task_details": "Book round trip flight for vacation",
   "task_type": "travel",
@@ -321,16 +345,16 @@ All fields are optional. Only include fields you want to update.
 
 **cURL Examples:**
 
-Mark as completed:
+Mark as completed (with user verification):
 ```bash
-curl -X PUT "http://localhost:5000/api/todo/1" \
+curl -X PUT "http://localhost:5000/api/todo/1?userid=1" \
   -H "Content-Type: application/json" \
   -d '{"action": "completed"}'
 ```
 
 Update priority and reminder:
 ```bash
-curl -X PUT "http://localhost:5000/api/todo/1" \
+curl -X PUT "http://localhost:5000/api/todo/1?userid=1" \
   -H "Content-Type: application/json" \
   -d '{
     "priority": "high",
@@ -340,7 +364,7 @@ curl -X PUT "http://localhost:5000/api/todo/1" \
 
 Update due date:
 ```bash
-curl -X PUT "http://localhost:5000/api/todo/1" \
+curl -X PUT "http://localhost:5000/api/todo/1?userid=1" \
   -H "Content-Type: application/json" \
   -d '{
     "duedate": "2025-12-20",
@@ -357,6 +381,9 @@ Delete a todo task.
 
 **Path Parameters:**
 - `todo_id` (integer, required) - The ID of the todo
+
+**Query Parameters:**
+- `userid` (optional) - **Filter by user ID to ensure user owns the task (recommended for security)**
 
 **Response:** `200 OK`
 ```json
@@ -376,6 +403,10 @@ Delete a todo task.
 
 **cURL Example:**
 ```bash
+# Delete with user verification (recommended)
+curl -X DELETE "http://localhost:5000/api/todo/1?userid=1"
+
+# Delete without user verification
 curl -X DELETE "http://localhost:5000/api/todo/1"
 ```
 
@@ -387,6 +418,7 @@ curl -X DELETE "http://localhost:5000/api/todo/1"
 ```json
 {
   "id": "integer - Unique identifier",
+  "userid": "integer - User ID from Google SSO (required, links task to user)",
   "task_name": "string - Task name (required)",
   "task_details": "string - Detailed description (optional)",
   "task_type": "string - Task category/type (optional)",
@@ -412,6 +444,7 @@ curl -X DELETE "http://localhost:5000/api/todo/1"
 curl -X POST "http://localhost:5000/api/todo/" \
   -H "Content-Type: application/json" \
   -d '{
+    "userid": 1,
     "task_name": "Book hotel in Paris",
     "task_details": "Reserve 3-star hotel near Eiffel Tower for 5 nights",
     "task_type": "travel",
@@ -439,26 +472,26 @@ curl -X POST "http://localhost:5000/api/todo/" \
   }'
 ```
 
-### 2. Get All High Priority Tasks
+### 2. Get All High Priority Tasks for a User
 ```bash
-curl -X GET "http://localhost:5000/api/todo/?priority=high"
+curl -X GET "http://localhost:5000/api/todo/?userid=1&priority=high"
 ```
 
-### 3. Get All Tasks with Reminders
+### 3. Get All Tasks with Reminders for a User
 ```bash
-curl -X GET "http://localhost:5000/api/todo/?reminder=true"
+curl -X GET "http://localhost:5000/api/todo/?userid=1&reminder=true"
 ```
 
 ### 4. Mark Task as Completed
 ```bash
-curl -X PUT "http://localhost:5000/api/todo/5" \
+curl -X PUT "http://localhost:5000/api/todo/5?userid=1" \
   -H "Content-Type: application/json" \
   -d '{"action": "completed"}'
 ```
 
 ### 5. Update Task Priority
 ```bash
-curl -X PUT "http://localhost:5000/api/todo/5" \
+curl -X PUT "http://localhost:5000/api/todo/5?userid=1" \
   -H "Content-Type: application/json" \
   -d '{"priority": "urgent"}'
 ```
@@ -507,6 +540,7 @@ curl -X PUT "http://localhost:5000/api/todo/5" \
 curl -X POST "http://localhost:5000/api/todo/" \
   -H "Content-Type: application/json" \
   -d '{
+    "userid": 1,
     "task_name": "Renew car insurance",
     "task_type": "personal",
     "priority": "medium",
@@ -516,33 +550,33 @@ curl -X POST "http://localhost:5000/api/todo/" \
     "isBookable": false,
     "bookingType": null
   }'
-# Returns: {"id": 10, ...}
+# Returns: {"id": 10, "userid": 1, ...}
 ```
 
 2. **Mark as in progress:**
 ```bash
-curl -X PUT "http://localhost:5000/api/todo/10" \
+curl -X PUT "http://localhost:5000/api/todo/10?userid=1" \
   -H "Content-Type: application/json" \
   -d '{"action": "in_progress"}'
 ```
 
 3. **Update priority:**
 ```bash
-curl -X PUT "http://localhost:5000/api/todo/10" \
+curl -X PUT "http://localhost:5000/api/todo/10?userid=1" \
   -H "Content-Type: application/json" \
   -d '{"priority": "high"}'
 ```
 
 4. **Mark as completed:**
 ```bash
-curl -X PUT "http://localhost:5000/api/todo/10" \
+curl -X PUT "http://localhost:5000/api/todo/10?userid=1" \
   -H "Content-Type: application/json" \
   -d '{"action": "completed", "reminder": false}'
 ```
 
 5. **Delete task (optional):**
 ```bash
-curl -X DELETE "http://localhost:5000/api/todo/10"
+curl -X DELETE "http://localhost:5000/api/todo/10?userid=1"
 ```
 
 ---
@@ -555,3 +589,25 @@ curl -X DELETE "http://localhost:5000/api/todo/10"
 4. Tasks are automatically sorted by due date (soonest first) when listing
 5. Use the `reminder` flag to mark tasks that need notification/alert systems
 6. The `action` field can be used to track task status (e.g., "pending", "in_progress", "completed", "cancelled")
+7. **`userid` is required when creating tasks** - it links the task to a Google SSO user
+8. **Use `userid` query parameter in GET/PUT/DELETE** for security to ensure users only access their own tasks
+9. The `bookingDetails` field stores JSON objects for structured booking information
+
+---
+
+## Google SSO Integration
+
+All todo tasks are now linked to users via the `userid` field. 
+
+### Quick Start:
+1. User logs in via Google SSO
+2. Create/get user via `POST /api/users/` (see [GOOGLE_SSO_INTEGRATION.md](./GOOGLE_SSO_INTEGRATION.md))
+3. Store the returned `userid` 
+4. Include `userid` in all todo operations
+
+### Security Best Practices:
+- Always pass `userid` parameter when fetching todos to get only user's tasks
+- Always pass `userid` when updating/deleting to prevent unauthorized access
+- Frontend should store `userid` after login and include it in all requests
+
+For complete Google SSO integration details, see [GOOGLE_SSO_INTEGRATION.md](./GOOGLE_SSO_INTEGRATION.md)

@@ -19,6 +19,7 @@ import asyncio
 import base64
 import json
 import os
+import requests
 from app.services.sms import send_marketing_sms
 from urllib.parse import urlparse, parse_qs, unquote
 from datetime import datetime
@@ -38,6 +39,103 @@ PROMPTS_DIR = os.path.join(BASE_DIR, "prompts")
 DEFAULT_PROMPT_FILE = os.path.join(PROMPTS_DIR, "annie_RPM.txt")
 
 DEEPGRAM_WS = "wss://agent.deepgram.com/v1/agent/converse"
+
+
+# ==================== Weather & Horoscope API Helpers ====================
+
+def get_weather_data(location: str) -> dict:
+    """
+    Fetch current weather data from WeatherAPI.com (free tier: 1M calls/month).
+    Returns weather information or error message.
+    """
+    try:
+        # Using WeatherAPI.com free tier (no key needed for basic usage, or add WEATHER_API_KEY to .env)
+        api_key = os.getenv("WEATHER_API_KEY", "")  # Optional: add your key for more calls
+        
+        if api_key:
+            url = f"http://api.weatherapi.com/v1/current.json?key={api_key}&q={location}&aqi=no"
+        else:
+            # Fallback to free service (wttr.in) - no API key needed
+            url = f"https://wttr.in/{location}?format=j1"
+        
+        response = requests.get(url, timeout=5)
+        response.raise_for_status()
+        data = response.json()
+        
+        if api_key:
+            # WeatherAPI.com format
+            return {
+                "success": True,
+                "location": data.get("location", {}).get("name", location),
+                "temperature_f": data.get("current", {}).get("temp_f", "N/A"),
+                "temperature_c": data.get("current", {}).get("temp_c", "N/A"),
+                "condition": data.get("current", {}).get("condition", {}).get("text", "N/A"),
+                "humidity": data.get("current", {}).get("humidity", "N/A"),
+                "wind_mph": data.get("current", {}).get("wind_mph", "N/A"),
+                "feels_like_f": data.get("current", {}).get("feelslike_f", "N/A")
+            }
+        else:
+            # wttr.in format
+            current = data.get("current_condition", [{}])[0]
+            return {
+                "success": True,
+                "location": location,
+                "temperature_f": current.get("temp_F", "N/A"),
+                "temperature_c": current.get("temp_C", "N/A"),
+                "condition": current.get("weatherDesc", [{}])[0].get("value", "N/A"),
+                "humidity": current.get("humidity", "N/A"),
+                "wind_mph": current.get("windspeedMiles", "N/A"),
+                "feels_like_f": current.get("FeelsLikeF", "N/A")
+            }
+    except Exception as e:
+        print(f"[get_weather_data] Error fetching weather for {location}: {e}")
+        return {
+            "success": False,
+            "error": f"Unable to fetch weather data for {location}. Please try again."
+        }
+
+
+def get_horoscope_data(sign: str) -> dict:
+    """
+    Fetch daily horoscope from Aztro API (completely free, no key needed).
+    Returns horoscope information or error message.
+    """
+    try:
+        sign = sign.lower().strip()
+        valid_signs = ["aries", "taurus", "gemini", "cancer", "leo", "virgo", 
+                      "libra", "scorpio", "sagittarius", "capricorn", "aquarius", "pisces"]
+        
+        if sign not in valid_signs:
+            return {
+                "success": False,
+                "error": f"Invalid zodiac sign: {sign}. Please use one of: {', '.join(valid_signs)}"
+            }
+        
+        # Aztro API - POST request for today's horoscope
+        url = f"https://aztro.sameerkumar.website/?sign={sign}&day=today"
+        response = requests.post(url, timeout=5)
+        response.raise_for_status()
+        data = response.json()
+        
+        return {
+            "success": True,
+            "sign": sign.capitalize(),
+            "date": data.get("current_date", "today"),
+            "description": data.get("description", "No horoscope available"),
+            "compatibility": data.get("compatibility", "N/A"),
+            "mood": data.get("mood", "N/A"),
+            "lucky_number": data.get("lucky_number", "N/A"),
+            "lucky_time": data.get("lucky_time", "N/A"),
+            "color": data.get("color", "N/A")
+        }
+    except Exception as e:
+        print(f"[get_horoscope_data] Error fetching horoscope for {sign}: {e}")
+        return {
+            "success": False,
+            "error": f"Unable to fetch horoscope for {sign}. Please try again."
+        }
+
+# ==================== End of API Helpers ====================
 
 
 def prompt_file_for_agent(agent_name: Optional[str]) -> str:
@@ -343,7 +441,7 @@ async def bridge_ws(ws, path_arg: str = None):
     async def handle_function_call(function_name: str, input_data: dict, call_id_val: int, patient_id_val: int):
         """
         Handle function calls from Deepgram agent (client-side execution).
-        Currently supports: detect_emergency
+        Currently supports: detect_emergency, get_weather, get_horoscope
         """
         print(f"[handle_function_call] Executing {function_name} with input={input_data}")
         
@@ -431,6 +529,62 @@ async def bridge_ws(ws, path_arg: str = None):
             except Exception as e:
                 print(f"[handle_function_call] Error in detect_emergency: {e}")
                 return {"success": False, "message": f"Error: {str(e)}"}
+        
+        elif function_name == "get_weather":
+            try:
+                location = input_data.get("location", "")
+                if not location:
+                    return {"success": False, "message": "Location is required for weather information"}
+                
+                print(f"[handle_function_call] Fetching weather for location: {location}")
+                weather_data = get_weather_data(location)
+                
+                if weather_data.get("success"):
+                    # Format response for Deepgram agent to speak naturally
+                    return {
+                        "success": True,
+                        "location": weather_data.get("location"),
+                        "temperature": f"{weather_data.get('temperature_f')}°F (feels like {weather_data.get('feels_like_f')}°F)",
+                        "condition": weather_data.get("condition"),
+                        "humidity": f"{weather_data.get('humidity')}%",
+                        "wind": f"{weather_data.get('wind_mph')} mph",
+                        "message": f"The weather in {weather_data.get('location')} is currently {weather_data.get('condition')} with a temperature of {weather_data.get('temperature_f')} degrees Fahrenheit."
+                    }
+                else:
+                    return weather_data  # Contains error message
+                    
+            except Exception as e:
+                print(f"[handle_function_call] Error in get_weather: {e}")
+                return {"success": False, "message": f"Unable to retrieve weather information: {str(e)}"}
+        
+        elif function_name == "get_horoscope":
+            try:
+                sign = input_data.get("sign", "").lower().strip()
+                if not sign:
+                    return {"success": False, "message": "Zodiac sign is required for horoscope"}
+                
+                print(f"[handle_function_call] Fetching horoscope for sign: {sign}")
+                horoscope_data = get_horoscope_data(sign)
+                
+                if horoscope_data.get("success"):
+                    # Format response for Deepgram agent to speak naturally
+                    return {
+                        "success": True,
+                        "sign": horoscope_data.get("sign"),
+                        "date": horoscope_data.get("date"),
+                        "horoscope": horoscope_data.get("description"),
+                        "mood": horoscope_data.get("mood"),
+                        "lucky_number": horoscope_data.get("lucky_number"),
+                        "lucky_color": horoscope_data.get("color"),
+                        "compatibility": horoscope_data.get("compatibility"),
+                        "message": f"Here's your horoscope for {horoscope_data.get('sign')}: {horoscope_data.get('description')}"
+                    }
+                else:
+                    return horoscope_data  # Contains error message
+                    
+            except Exception as e:
+                print(f"[handle_function_call] Error in get_horoscope: {e}")
+                return {"success": False, "message": f"Unable to retrieve horoscope: {str(e)}"}
         
         return {"success": False, "message": f"Unknown function: {function_name}"}
 
@@ -525,6 +679,7 @@ async def bridge_ws(ws, path_arg: str = None):
     # --- Connect to Deepgram and run bridge tasks ---
     try:
         async with sts_connect() as sts_ws:
+            # Build base config
             config_message = {
                 "type": "Settings",
                 "audio": {
@@ -541,6 +696,12 @@ async def bridge_ws(ws, path_arg: str = None):
                     "speak": {"provider": {"type": "deepgram", "model": "aura-2-thalia-en"}},
                 },
             }
+
+            # Add functions if defined in agent config (weather, horoscope, etc.)
+            agent_functions = agent_config.get("functions")
+            if agent_functions:
+                config_message["agent"]["think"]["functions"] = agent_functions
+                print(f"[bridge_ws] Added {len(agent_functions)} function(s) to agent config: {[f.get('name') for f in agent_functions]}")
 
             # Add greeting only if first_speak is true in agent config
             if agent_config.get("first_speak", False):
