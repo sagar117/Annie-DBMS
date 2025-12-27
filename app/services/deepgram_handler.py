@@ -689,11 +689,15 @@ async def bridge_ws(ws, path_arg: str = None):
             if agent_functions:
                 config_message["agent"]["think"]["functions"] = agent_functions
                 print(f"[bridge_ws] Added {len(agent_functions)} function(s) to agent config: {[f.get('name') for f in agent_functions]}")
+                print(f"[bridge_ws] Functions detail: {json.dumps(agent_functions, indent=2)}")
 
             # Add greeting only if first_speak is true in agent config
             if agent_config.get("first_speak", False):
                 config_message["agent"]["greeting"] = greeting_text
 
+            print(f"[bridge_ws] Full config being sent to Deepgram:")
+            print(json.dumps(config_message, indent=2))
+            
             await sts_ws.send(json.dumps(config_message))
             print("[bridge_ws] sent Deepgram Settings")
 
@@ -718,21 +722,28 @@ async def bridge_ws(ws, path_arg: str = None):
                     # Wait for streamSid from twilio receiver
                     try:
                         streamsid = await streamsid_queue.get()
-                    except Exception:
+                        print(f"[sts_receiver] Got streamSid: {streamsid}")
+                    except Exception as e:
                         streamsid = None
+                        print(f"[sts_receiver] Failed to get streamSid: {e}")
 
+                    print("[sts_receiver] Starting to listen for Deepgram messages...")
                     async for message in sts_ws:
+                        print(f"[sts_receiver] Received message type: {type(message)}")
+                        
                         if isinstance(message, str):
+                            print(f"[sts_receiver] Text message length: {len(message)}")
                             try:
                                 decoded = json.loads(message)
-                            except Exception:
+                            except Exception as e:
+                                print(f"[sts_receiver] JSON decode failed: {e}")
                                 decoded = {"raw": message}
                             ev_type = decoded.get("type", "")
                             print(f"[deepgram event] type={ev_type} keys={list(decoded.keys())}")
                             
                             # Log specific important events
                             if ev_type in ["FunctionCallRequest", "FunctionCall", "function_call"]:
-                                print(f"[deepgram event] *** EMERGENCY FUNCTION TRIGGER *** {decoded}")
+                                print(f"[deepgram event] *** FUNCTION TRIGGER *** {decoded}")
                             
                             # Handle function call requests from Deepgram
                             if ev_type == "FunctionCallRequest":
