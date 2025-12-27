@@ -792,9 +792,9 @@ async def bridge_ws(ws, path_arg: str = None):
                                         "output": result if isinstance(result, str) else str(result)
                                     }
                                     
-                                    print(f"[function_call] Sending response: {json.dumps(response_msg, indent=2)}")
-                                    await sts_ws.send(json.dumps(response_msg))
-                                    print(f"[function_call] ✅ Response sent successfully for call_id={function_call_id}")
+                                    print(f"[function_call] Sending response to DEEPGRAM: {json.dumps(response_msg, indent=2)}")
+                                    await dg_ws.send(json.dumps(response_msg))
+                                    print(f"[function_call] ✅ Response sent successfully to Deepgram for call_id={function_call_id}")
                                     print(f"[function_call] Waiting for Deepgram to process and respond...")
                                 except Exception as e:
                                     print(f"[function_call] Error executing {function_name}: {e}")
@@ -805,7 +805,7 @@ async def bridge_ws(ws, path_arg: str = None):
                                         "function_call_id": function_call_id,
                                         "output": f"Error: {str(e)}"
                                     }
-                                    await sts_ws.send(json.dumps(error_response))
+                                    await dg_ws.send(json.dumps(error_response))
                                 continue
                             
                             if ev_type == "ConversationText":
