@@ -772,11 +772,20 @@ async def bridge_ws(ws, path_arg: str = None):
                                 # Execute the function and send response
                                 try:
                                     result = await handle_function_call(function_name, input_data, call_id, patient_id)
+                                    
+                                    # Wrap string results in a result object for Deepgram
+                                    if isinstance(result, str):
+                                        output = {"result": result}
+                                    else:
+                                        output = result
+                                    
                                     response_msg = {
                                         "type": "FunctionCallResponse",
                                         "function_call_id": function_call_id,
-                                        "output": result
+                                        "output": output
                                     }
+                                    
+                                    print(f"[function_call] Sending response: {json.dumps(response_msg, indent=2)}")
                                     await sts_ws.send(json.dumps(response_msg))
                                     print(f"[function_call] Sent response for call_id={function_call_id}")
                                 except Exception as e:
@@ -786,7 +795,7 @@ async def bridge_ws(ws, path_arg: str = None):
                                     error_response = {
                                         "type": "FunctionCallResponse",
                                         "function_call_id": function_call_id,
-                                        "output": {"success": False, "error": str(e)}
+                                        "output": {"result": f"Error: {str(e)}"}
                                     }
                                     await sts_ws.send(json.dumps(error_response))
                                 continue
