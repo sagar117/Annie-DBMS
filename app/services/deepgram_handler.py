@@ -784,17 +784,18 @@ async def bridge_ws(ws, path_arg: str = None):
                                 try:
                                     result = await handle_function_call(function_name, input_data, call_id, patient_id)
                                     
-                                    # Send response in the exact format Deepgram Agent API expects
-                                    # The output should be the raw result (string or object)
+                                    # Send response in the exact format per Deepgram documentation:
+                                    # https://developers.deepgram.com/docs/voice-agent-function-call-response
                                     response_msg = {
                                         "type": "FunctionCallResponse",
-                                        "function_call_id": function_call_id,
-                                        "result": result if isinstance(result, str) else str(result)
+                                        "id": function_call_id,
+                                        "name": function_name,
+                                        "content": result if isinstance(result, str) else str(result)
                                     }
                                     
                                     print(f"[function_call] Sending FunctionCallResponse to Deepgram: {json.dumps(response_msg, indent=2)}")
                                     await sts_ws.send(json.dumps(response_msg))
-                                    print(f"[function_call] ✅ FunctionCallResponse sent for call_id={function_call_id}")
+                                    print(f"[function_call] ✅ FunctionCallResponse sent for id={function_call_id} name={function_name}")
                                     print(f"[function_call] Waiting for Deepgram AI to process and respond...")
                                 except Exception as e:
                                     print(f"[function_call] Error executing {function_name}: {e}")
@@ -802,8 +803,9 @@ async def bridge_ws(ws, path_arg: str = None):
                                     traceback.print_exc()
                                     error_response = {
                                         "type": "FunctionCallResponse",
-                                        "function_call_id": function_call_id,
-                                        "result": f"Error: {str(e)}"
+                                        "id": function_call_id,
+                                        "name": function_name,
+                                        "content": f"Error: {str(e)}"
                                     }
                                     await sts_ws.send(json.dumps(error_response))
                                 continue
