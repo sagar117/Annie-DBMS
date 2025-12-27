@@ -784,21 +784,18 @@ async def bridge_ws(ws, path_arg: str = None):
                                 try:
                                     result = await handle_function_call(function_name, input_data, call_id, patient_id)
                                     
-                                    # Wrap string results in a result object for Deepgram
-                                    if isinstance(result, str):
-                                        output = {"result": result}
-                                    else:
-                                        output = result
-                                    
+                                    # Send response in the format Deepgram expects
+                                    # For client-side functions, output should be a simple string or object
                                     response_msg = {
                                         "type": "FunctionCallResponse",
                                         "function_call_id": function_call_id,
-                                        "output": output
+                                        "output": result if isinstance(result, str) else str(result)
                                     }
                                     
                                     print(f"[function_call] Sending response: {json.dumps(response_msg, indent=2)}")
                                     await sts_ws.send(json.dumps(response_msg))
-                                    print(f"[function_call] Sent response for call_id={function_call_id}")
+                                    print(f"[function_call] ✅ Response sent successfully for call_id={function_call_id}")
+                                    print(f"[function_call] Waiting for Deepgram to process and respond...")
                                 except Exception as e:
                                     print(f"[function_call] Error executing {function_name}: {e}")
                                     import traceback
@@ -806,7 +803,7 @@ async def bridge_ws(ws, path_arg: str = None):
                                     error_response = {
                                         "type": "FunctionCallResponse",
                                         "function_call_id": function_call_id,
-                                        "output": {"result": f"Error: {str(e)}"}
+                                        "output": f"Error: {str(e)}"
                                     }
                                     await sts_ws.send(json.dumps(error_response))
                                 continue
@@ -852,12 +849,10 @@ async def bridge_ws(ws, path_arg: str = None):
                 BUFFER_SIZE = 5 * 160
                 inbuffer = bytearray()
                 try:
-                    print("[twilio_receiver] Starting to listen for Twilio messages...")
                     while True:
                         msg = await ws.receive()
                         mtype = msg.get("type")
                         if mtype == "websocket.disconnect":
-                            print("[twilio_receiver] Received disconnect from Twilio")
                             break
 
                         text = msg.get("text")
@@ -865,16 +860,14 @@ async def bridge_ws(ws, path_arg: str = None):
                         if text is not None:
                             try:
                                 data = json.loads(text)
-                            except Exception as e:
-                                print(f"[twilio_receiver] Failed to parse text: {e}")
+                            except Exception:
                                 continue
                         else:
                             b = msg.get("bytes")
                             if b:
                                 try:
                                     data = json.loads(b.decode("utf-8", errors="ignore"))
-                                except Exception as e:
-                                    print(f"[twilio_receiver] Failed to parse bytes: {e}")
+                                except Exception:
                                     continue
 
                         if not data:
@@ -884,7 +877,6 @@ async def bridge_ws(ws, path_arg: str = None):
                         if evt == "start":
                             start = data.get("start", {})
                             streamsid = start.get("streamSid")
-                            print(f"[twilio_receiver] Stream started: streamSid={streamsid}")
                             if streamsid:
                                 streamsid_queue.put_nowait(streamsid)
                                 persist_call_start_time()
@@ -897,34 +889,25 @@ async def bridge_ws(ws, path_arg: str = None):
                             if not payload_b64:
                                 continue
                             chunk = base64.b64decode(payload_b64)
-                            track = media.get("track")
-                            if track == "inbound":
-                                print(f"[twilio_receiver] Received inbound audio chunk: {len(chunk)} bytes")
+                            if media.get("track") == "inbound":
                                 inbuffer.extend(chunk)
                             while len(inbuffer) >= BUFFER_SIZE:
                                 try:
                                     await audio_queue.put(bytes(inbuffer[:BUFFER_SIZE]))
-                                    print(f"[twilio_receiver] Queued {BUFFER_SIZE} bytes to send to Deepgram")
-                                except Exception as e:
-                                    print(f"[twilio_receiver] Failed to queue audio: {e}")
+                                except Exception:
                                     pass
                                 del inbuffer[:BUFFER_SIZE]
 
                         elif evt == "stop":
-                            print("[twilio_receiver] Stream stopped")
                             persist_call_end_time_and_duration()
                             break
 
                         if should_hangup.is_set():
-                            print("[twilio_receiver] Hangup signal received")
                             break
 
                 except Exception as e:
-                    print(f"[twilio_receiver] unexpected outer exception: {e}")
-                    import traceback
-                    traceback.print_exc()
+                    print("[twilio_receiver] unexpected outer:", e)
                 finally:
-                    print("[twilio_receiver] Cleaning up, sending None to audio_queue")
                     try:
                         await audio_queue.put(None)
                     except Exception:
