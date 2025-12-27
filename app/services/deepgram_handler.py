@@ -852,10 +852,12 @@ async def bridge_ws(ws, path_arg: str = None):
                 BUFFER_SIZE = 5 * 160
                 inbuffer = bytearray()
                 try:
+                    print("[twilio_receiver] Starting to listen for Twilio messages...")
                     while True:
                         msg = await ws.receive()
                         mtype = msg.get("type")
                         if mtype == "websocket.disconnect":
+                            print("[twilio_receiver] Received disconnect from Twilio")
                             break
 
                         text = msg.get("text")
@@ -863,14 +865,16 @@ async def bridge_ws(ws, path_arg: str = None):
                         if text is not None:
                             try:
                                 data = json.loads(text)
-                            except Exception:
+                            except Exception as e:
+                                print(f"[twilio_receiver] Failed to parse text: {e}")
                                 continue
                         else:
                             b = msg.get("bytes")
                             if b:
                                 try:
                                     data = json.loads(b.decode("utf-8", errors="ignore"))
-                                except Exception:
+                                except Exception as e:
+                                    print(f"[twilio_receiver] Failed to parse bytes: {e}")
                                     continue
 
                         if not data:
@@ -880,6 +884,7 @@ async def bridge_ws(ws, path_arg: str = None):
                         if evt == "start":
                             start = data.get("start", {})
                             streamsid = start.get("streamSid")
+                            print(f"[twilio_receiver] Stream started: streamSid={streamsid}")
                             if streamsid:
                                 streamsid_queue.put_nowait(streamsid)
                                 persist_call_start_time()
@@ -892,25 +897,34 @@ async def bridge_ws(ws, path_arg: str = None):
                             if not payload_b64:
                                 continue
                             chunk = base64.b64decode(payload_b64)
-                            if media.get("track") == "inbound":
+                            track = media.get("track")
+                            if track == "inbound":
+                                print(f"[twilio_receiver] Received inbound audio chunk: {len(chunk)} bytes")
                                 inbuffer.extend(chunk)
                             while len(inbuffer) >= BUFFER_SIZE:
                                 try:
                                     await audio_queue.put(bytes(inbuffer[:BUFFER_SIZE]))
-                                except Exception:
+                                    print(f"[twilio_receiver] Queued {BUFFER_SIZE} bytes to send to Deepgram")
+                                except Exception as e:
+                                    print(f"[twilio_receiver] Failed to queue audio: {e}")
                                     pass
                                 del inbuffer[:BUFFER_SIZE]
 
                         elif evt == "stop":
+                            print("[twilio_receiver] Stream stopped")
                             persist_call_end_time_and_duration()
                             break
 
                         if should_hangup.is_set():
+                            print("[twilio_receiver] Hangup signal received")
                             break
 
                 except Exception as e:
-                    print("[twilio_receiver] unexpected outer:", e)
+                    print(f"[twilio_receiver] unexpected outer exception: {e}")
+                    import traceback
+                    traceback.print_exc()
                 finally:
+                    print("[twilio_receiver] Cleaning up, sending None to audio_queue")
                     try:
                         await audio_queue.put(None)
                     except Exception:
