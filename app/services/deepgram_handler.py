@@ -540,53 +540,40 @@ async def bridge_ws(ws, path_arg: str = None):
                 weather_data = get_weather_data(location)
                 
                 if weather_data.get("success"):
-                    # Format response for Deepgram agent to speak naturally
-                    return {
-                        "success": True,
-                        "location": weather_data.get("location"),
-                        "temperature": f"{weather_data.get('temperature_f')}°F (feels like {weather_data.get('feels_like_f')}°F)",
-                        "condition": weather_data.get("condition"),
-                        "humidity": f"{weather_data.get('humidity')}%",
-                        "wind": f"{weather_data.get('wind_mph')} mph",
-                        "message": f"The weather in {weather_data.get('location')} is currently {weather_data.get('condition')} with a temperature of {weather_data.get('temperature_f')} degrees Fahrenheit."
-                    }
+                    # Format response as simple string for Deepgram to speak
+                    # Deepgram works better with simple text responses
+                    message = f"The weather in {weather_data.get('location')} is currently {weather_data.get('condition')} with a temperature of {weather_data.get('temperature_f')} degrees Fahrenheit, feels like {weather_data.get('feels_like_f')} degrees. Humidity is at {weather_data.get('humidity')} percent with winds at {weather_data.get('wind_mph')} miles per hour."
+                    
+                    return message  # Return simple string instead of dict
                 else:
-                    return weather_data  # Contains error message
+                    return weather_data.get("error", "Unable to fetch weather information")
                     
             except Exception as e:
                 print(f"[handle_function_call] Error in get_weather: {e}")
-                return {"success": False, "message": f"Unable to retrieve weather information: {str(e)}"}
+                return f"Unable to retrieve weather information: {str(e)}"
         
         elif function_name == "get_horoscope":
             try:
                 sign = input_data.get("sign", "").lower().strip()
                 if not sign:
-                    return {"success": False, "message": "Zodiac sign is required for horoscope"}
+                    return "Zodiac sign is required for horoscope"
                 
                 print(f"[handle_function_call] Fetching horoscope for sign: {sign}")
                 horoscope_data = get_horoscope_data(sign)
                 
                 if horoscope_data.get("success"):
-                    # Format response for Deepgram agent to speak naturally
-                    return {
-                        "success": True,
-                        "sign": horoscope_data.get("sign"),
-                        "date": horoscope_data.get("date"),
-                        "horoscope": horoscope_data.get("description"),
-                        "mood": horoscope_data.get("mood"),
-                        "lucky_number": horoscope_data.get("lucky_number"),
-                        "lucky_color": horoscope_data.get("color"),
-                        "compatibility": horoscope_data.get("compatibility"),
-                        "message": f"Here's your horoscope for {horoscope_data.get('sign')}: {horoscope_data.get('description')}"
-                    }
+                    # Format response as simple string for Deepgram to speak
+                    message = f"Here's your horoscope for {horoscope_data.get('sign')}: {horoscope_data.get('description')}. Your mood today is {horoscope_data.get('mood')}. Your lucky number is {horoscope_data.get('lucky_number')} and your lucky color is {horoscope_data.get('color')}."
+                    
+                    return message  # Return simple string instead of dict
                 else:
-                    return horoscope_data  # Contains error message
+                    return horoscope_data.get("error", "Unable to fetch horoscope")
                     
             except Exception as e:
                 print(f"[handle_function_call] Error in get_horoscope: {e}")
-                return {"success": False, "message": f"Unable to retrieve horoscope: {str(e)}"}
+                return f"Unable to retrieve horoscope: {str(e)}"
         
-        return {"success": False, "message": f"Unknown function: {function_name}"}
+        return "Unknown function requested"
 
     def persist_transcript_fragment(role: str, text: str):
         try:
