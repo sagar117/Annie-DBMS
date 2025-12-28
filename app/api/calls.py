@@ -240,6 +240,98 @@ def outbound_call(request: Request, payload: Dict[str, Any]):
 
 
 # -------------------------------
+# Incoming call webhook (Twilio/SignalWire)
+# -------------------------------
+@router.api_route("/incoming", methods=["GET", "POST"])
+async def incoming_call(request: Request):
+    """
+    Webhook for incoming calls from Twilio/SignalWire.
+    When someone calls your Twilio number, this endpoint is triggered.
+    """
+    # Get form data from Twilio webhook
+    if request.method == "POST":
+        form_data = await request.form()
+        data = dict(form_data)
+    else:
+        data = dict(request.query_params)
+    
+    caller_number = data.get("From") or data.get("from")
+    called_number = data.get("To") or data.get("to")
+    call_sid = data.get("CallSid") or data.get("call_sid")
+    
+    logger.info(f"[incoming] Received call from {caller_number} to {called_number}, CallSid={call_sid}")
+    
+    session = db.SessionLocal()
+    try:
+        # Look up patient by phone number
+        patient = None
+        org_id = None
+        
+        if caller_number:
+            # Try to find patient by phone number
+            patient = session.query(models.Patient).filter(
+                models.Patient.phone == caller_number
+            ).first()
+            
+            if patient:
+                org_id = patient.org_id
+                logger.info(f"[incoming] Found patient: {patient.name} (ID: {patient.id}, Org: {org_id})")
+            else:
+                # If patient not found, use a default org (first org in database)
+                default_org = session.query(models.Org).first()
+                org_id = default_org.id if default_org else 1
+                logger.info(f"[incoming] Unknown caller {caller_number}, using default org_id={org_id}")
+        
+        # Create Call record
+        agent = "annie_RPM"  # Default agent for incoming calls
+        new_call = models.Call(
+            org_id=org_id,
+            patient_id=patient.id if patient else None,
+            agent=agent,
+            status="initiated",
+            twilio_call_sid=call_sid,
+            start_time=None,
+            end_time=None,
+            transcript=None,
+            summary=None,
+        )
+        session.add(new_call)
+        session.commit()
+        session.refresh(new_call)
+        call_id = new_call.id
+        
+        logger.info(f"[incoming] Created call record with ID={call_id}, agent={agent}")
+        
+        # Generate WebSocket stream URL
+        public_host = _normalize_host(os.getenv("PUBLIC_HOST"))
+        host = public_host if public_host else _normalize_host(request.url.netloc)
+        stream_url = f"wss://{host}/ws/{call_id}?agent={agent}"
+        
+        # Return TwiML to connect to WebSocket
+        twiml = f"""<?xml version="1.0" encoding="UTF-8"?>
+<Response>
+  <Connect>
+    <Stream url="{stream_url.replace('"','&quot;')}"/>
+  </Connect>
+</Response>"""
+        
+        logger.info(f"[incoming] Returning TwiML with stream_url={stream_url}")
+        return Response(content=twiml, media_type="application/xml")
+        
+    except Exception as e:
+        logger.error(f"[incoming] Error processing incoming call: {e}")
+        # Return error TwiML
+        error_twiml = """<?xml version="1.0" encoding="UTF-8"?>
+<Response>
+  <Say>We're sorry, but we're unable to process your call at this time. Please try again later.</Say>
+  <Hangup/>
+</Response>"""
+        return Response(content=error_twiml, media_type="application/xml")
+    finally:
+        session.close()
+
+
+# -------------------------------
 # TwiML/LaML for outbound
 # -------------------------------
 @router.api_route("/twiml/outbound/{call_id}", methods=["GET", "POST"])
