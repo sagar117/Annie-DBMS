@@ -262,7 +262,7 @@ async def _handle_incoming_call(request: Request, agent_override: Optional[str] 
     
     session = db.SessionLocal()
     try:
-        # Look up patient by phone number
+        # Look up patient by phone number (optional - call proceeds even if not found)
         patient = None
         org_id = None
         
@@ -276,10 +276,15 @@ async def _handle_incoming_call(request: Request, agent_override: Optional[str] 
                 org_id = patient.org_id
                 logger.info(f"[incoming] Found patient: {patient.name} (ID: {patient.id}, Org: {org_id})")
             else:
-                # If patient not found, use a default org (first org in database)
+                # Try to find a default org (optional - not required)
                 default_org = session.query(models.Org).first()
-                org_id = default_org.id if default_org else 1
-                logger.info(f"[incoming] Unknown caller {caller_number}, using default org_id={org_id}")
+                if default_org:
+                    org_id = default_org.id
+                    logger.info(f"[incoming] Unknown caller {caller_number}, using default org_id={org_id}")
+                else:
+                    logger.info(f"[incoming] Unknown caller {caller_number}, no org found - proceeding without org")
+        else:
+            logger.info(f"[incoming] No caller number provided - proceeding without patient/org")
         
         # Use agent override from URL path if provided, otherwise default to annie_RPM
         agent = agent_override or "annie_RPM"

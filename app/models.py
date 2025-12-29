@@ -65,7 +65,7 @@ class EmergencyEvent(Base):
 class Call(Base):
     __tablename__ = "calls"
     id = Column(Integer, primary_key=True, index=True)
-    org_id = Column(Integer, ForeignKey("organizations.id"), nullable=False)
+    org_id = Column(Integer, ForeignKey("organizations.id"), nullable=True)  # nullable for incoming calls without org
     patient_id = Column(Integer, ForeignKey("patients.id"), nullable=True)
     deepgram_call_id = Column(String, nullable=True)
     twilio_call_sid = Column(String, nullable=True)
