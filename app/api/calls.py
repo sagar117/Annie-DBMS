@@ -246,6 +246,9 @@ async def _handle_incoming_call(request: Request, agent_override: Optional[str] 
     """
     Shared logic for handling incoming calls from Twilio/SignalWire.
     Used by both /api/calls/incoming and legacy /twilio/{agent} endpoints.
+    
+    NO DATABASE INTERACTION - Just returns TwiML to connect to WebSocket.
+    The WebSocket bridge will create the Call record when connection is established.
     """
     # Get form data from Twilio webhook
     if request.method == "POST":
@@ -254,107 +257,42 @@ async def _handle_incoming_call(request: Request, agent_override: Optional[str] 
     else:
         data = dict(request.query_params)
     
-    caller_number = data.get("From") or data.get("from")
-    called_number = data.get("To") or data.get("to")
-    call_sid = data.get("CallSid") or data.get("call_sid")
+    caller_number = data.get("From") or data.get("from") or ""
+    called_number = data.get("To") or data.get("to") or ""
+    call_sid = data.get("CallSid") or data.get("call_sid") or ""
     
     logger.info(f"[incoming] Received call from {caller_number} to {called_number}, CallSid={call_sid}")
     
-    session = db.SessionLocal()
-    try:
-        # Look up patient by phone number (optional - call proceeds even if not found)
-        patient = None
-        org_id = None
-        
-        if caller_number:
-            # Try to find patient by phone number
-            patient = session.query(models.Patient).filter(
-                models.Patient.phone == caller_number
-            ).first()
-            
-            if patient:
-                org_id = patient.org_id
-                logger.info(f"[incoming] Found patient: {patient.name} (ID: {patient.id}, Org: {org_id})")
-            else:
-                # Try to find a default org (optional - not required)
-                default_org = session.query(models.Organization).first()
-                if default_org:
-                    org_id = default_org.id
-                    logger.info(f"[incoming] Unknown caller {caller_number}, using default org_id={org_id}")
-                else:
-                    logger.info(f"[incoming] Unknown caller {caller_number}, no org found - proceeding without org")
-        else:
-            logger.info(f"[incoming] No caller number provided - proceeding without patient/org")
-        
-        # Use agent override from URL path if provided, otherwise default to annie_RPM
-        agent = agent_override or "annie_RPM"
-        
-        # Ensure we have an org_id -- auto-create a minimal default org if none exists.
-        if org_id is None:
-            try:
-                logger.info("[incoming] No org_id found; auto-creating default Organization record")
-                new_org = models.Organization(name="Default Organization", email=None, address=None)
-                session.add(new_org)
-                session.commit()
-                session.refresh(new_org)
-                org_id = new_org.id
-                logger.info(f"[incoming] Created default org with id={org_id}")
-            except Exception as e:
-                logger.error(f"[incoming] Failed to create default org: {e}")
-                # Return error TwiML
-                error_twiml = """<?xml version=\"1.0\" encoding=\"UTF-8\"?>
-<Response>
-  <Say>We're sorry, but the system is not configured. Please try again later.</Say>
-  <Hangup/>
-</Response>"""
-                return Response(content=error_twiml, media_type="application/xml")
-
-        # Create Call record
-        new_call = models.Call(
-            org_id=org_id,
-            patient_id=patient.id if patient else None,
-            agent=agent,
-            status="initiated",
-            twilio_call_sid=call_sid,
-            start_time=None,
-            end_time=None,
-            transcript=None,
-            summary=None,
-        )
-        session.add(new_call)
-        session.commit()
-        session.refresh(new_call)
-        call_id = new_call.id
-        
-        logger.info(f"[incoming] Created call record with ID={call_id}, agent={agent}")
-        
-        # Generate WebSocket stream URL
-        public_host = _normalize_host(os.getenv("PUBLIC_HOST"))
-        host = public_host if public_host else _normalize_host(request.url.netloc)
-        stream_url = f"wss://{host}/ws/{call_id}?agent={agent}"
-        
-        # Return TwiML to connect to WebSocket
-        twiml = f"""<?xml version="1.0" encoding="UTF-8"?>
+    # Use agent override from URL path if provided, otherwise default to annie_RPM
+    agent = agent_override or "annie_RPM"
+    
+    # Generate WebSocket stream URL with call metadata in query params
+    # The bridge will use these params to create the Call record
+    public_host = _normalize_host(os.getenv("PUBLIC_HOST"))
+    host = public_host if public_host else _normalize_host(request.url.netloc)
+    
+    # Build query params for WebSocket (URL-encoded)
+    from urllib.parse import urlencode
+    ws_params = {
+        "agent": agent,
+        "from": caller_number,
+        "to": called_number,
+        "call_sid": call_sid,
+        "direction": "inbound"  # Flag to indicate this is an incoming call
+    }
+    ws_query = urlencode(ws_params)
+    stream_url = f"wss://{host}/ws?{ws_query}"
+    
+    # Return TwiML to connect to WebSocket
+    twiml = f"""<?xml version="1.0" encoding="UTF-8"?>
 <Response>
   <Connect>
     <Stream url="{stream_url.replace('"','&quot;')}"/>
   </Connect>
 </Response>"""
-        
-        logger.info(f"[incoming] Returning TwiML with stream_url={stream_url}")
-        return Response(content=twiml, media_type="application/xml")
-        
-    except Exception as e:
-        logger.error(f"[incoming] Error processing incoming call: {e}")
-        # Return error TwiML
-        error_twiml = """<?xml version="1.0" encoding="UTF-8"?>
-<Response>
-  <Say>We're sorry, but we're unable to process your call at this time. Please try again later.</Say>
-  <Hangup/>
-</Response>"""
-        return Response(content=error_twiml, media_type="application/xml")
-    finally:
-        session.close()
+    
+    logger.info(f"[incoming] Returning TwiML with stream_url={stream_url}")
+    return Response(content=twiml, media_type="application/xml")
 
 
 # -------------------------------
