@@ -254,8 +254,12 @@ async def _handle_incoming_call(request: Request, agent_override: Optional[str] 
     if request.method == "POST":
         form_data = await request.form()
         data = dict(form_data)
+        logger.info(f"[incoming] POST request - form_data keys: {list(data.keys())}")
     else:
         data = dict(request.query_params)
+        logger.info(f"[incoming] GET request - query_params keys: {list(data.keys())}")
+    
+    logger.info(f"[incoming] Raw data received: {data}")
     
     caller_number = data.get("From") or data.get("from") or ""
     called_number = data.get("To") or data.get("to") or ""
