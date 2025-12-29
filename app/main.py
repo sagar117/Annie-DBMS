@@ -69,6 +69,22 @@ for name, mod in (("calls", calls), ("patients", patients), ("orgs", orgs), ("an
             print(f"[main] include_router failed for {name}: {repr(e)}")
             traceback.print_exc()
 
+# -------------------------------
+# Legacy backward-compatible endpoint for Twilio
+# -------------------------------
+from fastapi import Request
+from app.api.calls import _handle_incoming_call
+
+@app.api_route("/twilio/{agent}", methods=["GET", "POST"])
+async def legacy_twilio_webhook(agent: str, request: Request):
+    """
+    Backward-compatible endpoint for legacy Twilio webhook URLs.
+    Example: /twilio/annie_RPM
+    Delegates to the shared incoming call handler with specified agent.
+    """
+    logger.info(f"[legacy_twilio] Received call for agent={agent}")
+    return await _handle_incoming_call(request, agent_override=agent)
+
 # Simple health-check
 @app.get("/health")
 def health():

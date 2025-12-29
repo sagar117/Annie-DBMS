@@ -240,13 +240,12 @@ def outbound_call(request: Request, payload: Dict[str, Any]):
 
 
 # -------------------------------
-# Incoming call webhook (Twilio/SignalWire)
+# Helper: Handle incoming call logic
 # -------------------------------
-@router.api_route("/incoming", methods=["GET", "POST"])
-async def incoming_call(request: Request):
+async def _handle_incoming_call(request: Request, agent_override: Optional[str] = None) -> Response:
     """
-    Webhook for incoming calls from Twilio/SignalWire.
-    When someone calls your Twilio number, this endpoint is triggered.
+    Shared logic for handling incoming calls from Twilio/SignalWire.
+    Used by both /api/calls/incoming and legacy /twilio/{agent} endpoints.
     """
     # Get form data from Twilio webhook
     if request.method == "POST":
@@ -282,8 +281,10 @@ async def incoming_call(request: Request):
                 org_id = default_org.id if default_org else 1
                 logger.info(f"[incoming] Unknown caller {caller_number}, using default org_id={org_id}")
         
+        # Use agent override from URL path if provided, otherwise default to annie_RPM
+        agent = agent_override or "annie_RPM"
+        
         # Create Call record
-        agent = "annie_RPM"  # Default agent for incoming calls
         new_call = models.Call(
             org_id=org_id,
             patient_id=patient.id if patient else None,
@@ -329,6 +330,18 @@ async def incoming_call(request: Request):
         return Response(content=error_twiml, media_type="application/xml")
     finally:
         session.close()
+
+
+# -------------------------------
+# Incoming call webhook (Twilio/SignalWire) - Primary endpoint
+# -------------------------------
+@router.api_route("/incoming", methods=["GET", "POST"])
+async def incoming_call(request: Request):
+    """
+    Webhook for incoming calls from Twilio/SignalWire.
+    When someone calls your Twilio number, this endpoint is triggered.
+    """
+    return await _handle_incoming_call(request)
 
 
 # -------------------------------
