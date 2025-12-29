@@ -277,7 +277,7 @@ async def _handle_incoming_call(request: Request, agent_override: Optional[str] 
                 logger.info(f"[incoming] Found patient: {patient.name} (ID: {patient.id}, Org: {org_id})")
             else:
                 # Try to find a default org (optional - not required)
-                default_org = session.query(models.Org).first()
+                default_org = session.query(models.Organization).first()
                 if default_org:
                     org_id = default_org.id
                     logger.info(f"[incoming] Unknown caller {caller_number}, using default org_id={org_id}")
@@ -289,6 +289,26 @@ async def _handle_incoming_call(request: Request, agent_override: Optional[str] 
         # Use agent override from URL path if provided, otherwise default to annie_RPM
         agent = agent_override or "annie_RPM"
         
+        # Ensure we have an org_id -- auto-create a minimal default org if none exists.
+        if org_id is None:
+            try:
+                logger.info("[incoming] No org_id found; auto-creating default Organization record")
+                new_org = models.Organization(name="Default Organization", email=None, address=None)
+                session.add(new_org)
+                session.commit()
+                session.refresh(new_org)
+                org_id = new_org.id
+                logger.info(f"[incoming] Created default org with id={org_id}")
+            except Exception as e:
+                logger.error(f"[incoming] Failed to create default org: {e}")
+                # Return error TwiML
+                error_twiml = """<?xml version=\"1.0\" encoding=\"UTF-8\"?>
+<Response>
+  <Say>We're sorry, but the system is not configured. Please try again later.</Say>
+  <Hangup/>
+</Response>"""
+                return Response(content=error_twiml, media_type="application/xml")
+
         # Create Call record
         new_call = models.Call(
             org_id=org_id,
