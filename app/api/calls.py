@@ -240,6 +240,75 @@ def outbound_call(request: Request, payload: Dict[str, Any]):
 
 
 # -------------------------------
+# Create outbound call WITHOUT database dependencies (simple/quick)
+# -------------------------------
+@router.post("/outbound-simple")
+def outbound_call_simple(request: Request, payload: Dict[str, Any]):
+    """
+    Initiate an outbound call WITHOUT requiring org_id, patient_id, or upfront DB calls.
+    
+    Request body:
+    {
+      "to_number": "+15551234567",  // required
+      "agent": "annie_RPM",          // optional, defaults to annie_RPM
+      "from_number": "+15559876543"  // optional, uses provider default
+    }
+    
+    Returns TwiML URL with call metadata in query params.
+    Call record will be created by WebSocket bridge when connection established.
+    """
+    body = payload or {}
+    to_number = body.get("to_number")
+    agent = body.get("agent") or "annie_RPM"
+    from_number_override = body.get("from_number")
+
+    if not to_number:
+        raise HTTPException(status_code=400, detail="to_number is required")
+
+    # NO DATABASE INTERACTION - just initiate the call
+    
+    # Generate TwiML URL with call metadata in query params
+    public_host = _normalize_host(os.getenv("PUBLIC_HOST"))
+    host = public_host if public_host else _normalize_host(request.url.netloc)
+    
+    # Build query params for WebSocket (similar to incoming calls)
+    from urllib.parse import urlencode
+    ws_params = {
+        "agent": agent,
+        "to": to_number,
+        "from": from_number_override or "",
+        "direction": "outbound"
+    }
+    twiml_url = f"https://{host}/api/calls/twiml/simple?{urlencode(ws_params)}"
+
+    # Select provider based on destination number
+    provider = _select_provider_for_number(to_number)
+    logger.info("[outbound-simple] provider=%s to=%s agent=%s url=%s", 
+                provider.name, to_number, agent, twiml_url)
+
+    # Initiate the call via Twilio/SignalWire
+    ok, sid, err = provider.create_call(
+        to_number=to_number,
+        from_number=from_number_override or "",
+        url=twiml_url,
+        method="GET",
+    )
+    
+    if ok and sid:
+        logger.info("[outbound-simple] Call initiated successfully, sid=%s", sid)
+        return {
+            "status": "initiated",
+            "to_number": to_number,
+            "agent": agent,
+            "provider": provider.name,
+            "twilio_call_sid": sid
+        }
+    else:
+        logger.error("[outbound-simple] Call failed: %s", err)
+        raise HTTPException(status_code=500, detail=f"Failed to initiate call: {err}")
+
+
+# -------------------------------
 # Helper: Handle incoming call logic
 # -------------------------------
 async def _handle_incoming_call(request: Request, agent_override: Optional[str] = None) -> Response:
@@ -342,6 +411,47 @@ async def twiml_outbound(call_id: int, request: Request, agent: Optional[str] = 
     <Stream url="{stream_url.replace('"','&quot;')}"/>
   </Connect>
 </Response>"""
+    return Response(content=twiml, media_type="application/xml")
+
+
+# -------------------------------
+# TwiML for simple outbound calls (no call_id, uses query params)
+# -------------------------------
+@router.api_route("/twiml/simple", methods=["GET", "POST"])
+async def twiml_simple(request: Request):
+    """
+    TwiML endpoint for simple outbound calls.
+    Receives call metadata from query params and returns TwiML to connect to WebSocket.
+    """
+    # Get all query params
+    agent = request.query_params.get("agent") or "annie_RPM"
+    to_number = request.query_params.get("to") or ""
+    from_number = request.query_params.get("from") or ""
+    direction = request.query_params.get("direction") or "outbound"
+    
+    logger.info(f"[twiml/simple] agent={agent} to={to_number} from={from_number} direction={direction}")
+    
+    # Generate WebSocket URL with all metadata
+    public_host = _normalize_host(os.getenv("PUBLIC_HOST"))
+    host = public_host if public_host else _normalize_host(request.url.netloc)
+    
+    from urllib.parse import urlencode
+    ws_params = {
+        "agent": agent,
+        "to": to_number,
+        "from": from_number,
+        "direction": direction
+    }
+    stream_url = f"wss://{host}/ws?{urlencode(ws_params)}"
+    
+    twiml = f"""<?xml version="1.0" encoding="UTF-8"?>
+<Response>
+  <Connect>
+    <Stream url="{stream_url.replace('"','&quot;')}"/>
+  </Connect>
+</Response>"""
+    
+    logger.info(f"[twiml/simple] Returning TwiML with stream_url={stream_url}")
     return Response(content=twiml, media_type="application/xml")
 
 
