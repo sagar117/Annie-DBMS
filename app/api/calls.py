@@ -250,12 +250,28 @@ async def _handle_incoming_call(request: Request, agent_override: Optional[str] 
     NO DATABASE INTERACTION - Just returns TwiML to connect to WebSocket.
     The WebSocket bridge will create the Call record when connection is established.
     """
-    # Get form data from Twilio webhook
+    logger.info(f"[incoming] Request method: {request.method}, URL: {request.url}")
+    logger.info(f"[incoming] Headers: {dict(request.headers)}")
+    
+    # Get form data from Twilio webhook - try multiple approaches
+    data = {}
+    
     if request.method == "POST":
-        form_data = await request.form()
-        data = dict(form_data)
-        logger.info(f"[incoming] POST request - form_data keys: {list(data.keys())}")
+        # Try to read form data
+        try:
+            form_data = await request.form()
+            data = dict(form_data)
+            logger.info(f"[incoming] POST request - form_data keys: {list(data.keys())}")
+        except Exception as e:
+            logger.error(f"[incoming] Failed to read form data: {e}")
+            # Try reading raw body
+            try:
+                body = await request.body()
+                logger.info(f"[incoming] Raw body: {body}")
+            except Exception as e2:
+                logger.error(f"[incoming] Failed to read body: {e2}")
     else:
+        # GET request - check query params
         data = dict(request.query_params)
         logger.info(f"[incoming] GET request - query_params keys: {list(data.keys())}")
     
