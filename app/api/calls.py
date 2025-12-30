@@ -240,12 +240,13 @@ def outbound_call(request: Request, payload: Dict[str, Any]):
 
 
 # -------------------------------
-# Create outbound call WITHOUT database dependencies (simple/quick)
+# Create outbound call WITHOUT org_id/patient_id requirements (simple/quick)
 # -------------------------------
 @router.post("/outbound-simple")
 def outbound_call_simple(request: Request, payload: Dict[str, Any]):
     """
-    Initiate an outbound call WITHOUT requiring org_id, patient_id, or upfront DB calls.
+    Initiate an outbound call WITHOUT requiring org_id or patient_id.
+    Creates a minimal Call record with NULL org_id/patient_id (like the working /outbound API).
     
     Request body:
     {
@@ -254,8 +255,7 @@ def outbound_call_simple(request: Request, payload: Dict[str, Any]):
       "from_number": "+15559876543"  // optional, uses provider default
     }
     
-    Returns TwiML URL with call metadata in query params.
-    Call record will be created by WebSocket bridge when connection established.
+    Uses the SAME WebSocket pattern as /outbound (with call_id in path).
     """
     body = payload or {}
     to_number = body.get("to_number")
@@ -265,52 +265,66 @@ def outbound_call_simple(request: Request, payload: Dict[str, Any]):
     if not to_number:
         raise HTTPException(status_code=400, detail="to_number is required")
 
-    # NO DATABASE INTERACTION - just initiate the call
-    
-    # Generate TwiML URL with call metadata in query params
-    public_host = _normalize_host(os.getenv("PUBLIC_HOST"))
-    host = public_host if public_host else _normalize_host(request.url.netloc)
-    
-    # Build query params for WebSocket (similar to incoming calls)
-    from urllib.parse import urlencode
-    ws_params = {
-        "agent": agent,
-        "to": to_number,
-        "from": from_number_override or "",
-        "direction": "outbound"
-    }
-    twiml_url = f"https://{host}/api/calls/twiml/simple?{urlencode(ws_params)}"
+    # Create Call record (same as /outbound, but with NULL org_id/patient_id)
+    session = db.SessionLocal()
+    try:
+        new_call = models.Call(
+            org_id=None,  # Allow NULL
+            patient_id=None,  # Allow NULL
+            agent=agent,
+            status="initiated",
+            twilio_call_sid=None,
+            start_time=None,
+            end_time=None,
+            transcript=None,
+            summary=None,
+        )
+        session.add(new_call)
+        session.commit()
+        session.refresh(new_call)
+        call_id = new_call.id
 
-    # Select provider based on destination number
-    provider = _select_provider_for_number(to_number)
-    logger.info("[outbound-simple] provider=%s to=%s agent=%s url=%s", 
-                provider.name, to_number, agent, twiml_url)
+        # Use the SAME TwiML URL pattern as /outbound (with call_id in path)
+        public_host = _normalize_host(os.getenv("PUBLIC_HOST"))
+        host = public_host if public_host else _normalize_host(request.url.netloc)
+        twiml_url = f"https://{host}/api/calls/twiml/outbound/{call_id}?agent={html.escape(agent)}"
 
-    # Initiate the call via Twilio/SignalWire
-    logger.info("[outbound-simple] Calling provider.create_call() - to=%s from=%s url=%s", 
-                to_number, from_number_override or "default", twiml_url)
-    
-    ok, sid, err = provider.create_call(
-        to_number=to_number,
-        from_number=from_number_override or "",
-        url=twiml_url,
-        method="GET",
-    )
-    
-    logger.info("[outbound-simple] Provider response: ok=%s sid=%s err=%s", ok, sid, err)
-    
-    if ok and sid:
-        logger.info("[outbound-simple] Call initiated successfully, sid=%s", sid)
-        return {
-            "status": "initiated",
-            "to_number": to_number,
-            "agent": agent,
-            "provider": provider.name,
-            "twilio_call_sid": sid
-        }
-    else:
-        logger.error("[outbound-simple] Call failed: %s", err)
-        raise HTTPException(status_code=500, detail=f"Failed to initiate call: {err}")
+        # Select provider based on destination number
+        provider = _select_provider_for_number(to_number)
+        logger.info("[outbound-simple] provider=%s to=%s agent=%s url=%s", 
+                    provider.name, to_number, agent, twiml_url)
+
+        # Initiate the call via Twilio/SignalWire
+        logger.info("[outbound-simple] Calling provider.create_call() - to=%s from=%s url=%s", 
+                    to_number, from_number_override or "default", twiml_url)
+        
+        ok, sid, err = provider.create_call(
+            to_number=to_number,
+            from_number=from_number_override or "",
+            url=twiml_url,
+            method="GET",
+        )
+        
+        logger.info("[outbound-simple] Provider response: ok=%s sid=%s err=%s", ok, sid, err)
+        
+        if ok and sid:
+            new_call.twilio_call_sid = sid
+            session.add(new_call)
+            session.commit()
+            logger.info("[outbound-simple] Call initiated successfully, call_id=%s sid=%s", call_id, sid)
+            return {
+                "call_id": call_id,
+                "status": "initiated",
+                "to_number": to_number,
+                "agent": agent,
+                "provider": provider.name,
+                "twilio_call_sid": sid
+            }
+        else:
+            logger.error("[outbound-simple] Call failed: %s", err)
+            raise HTTPException(status_code=500, detail=f"Failed to initiate call: {err}")
+    finally:
+        session.close()
 
 
 # -------------------------------
