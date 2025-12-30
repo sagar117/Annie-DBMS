@@ -287,12 +287,17 @@ def outbound_call_simple(request: Request, payload: Dict[str, Any]):
                 provider.name, to_number, agent, twiml_url)
 
     # Initiate the call via Twilio/SignalWire
+    logger.info("[outbound-simple] Calling provider.create_call() - to=%s from=%s url=%s", 
+                to_number, from_number_override or "default", twiml_url)
+    
     ok, sid, err = provider.create_call(
         to_number=to_number,
         from_number=from_number_override or "",
         url=twiml_url,
         method="GET",
     )
+    
+    logger.info("[outbound-simple] Provider response: ok=%s sid=%s err=%s", ok, sid, err)
     
     if ok and sid:
         logger.info("[outbound-simple] Call initiated successfully, sid=%s", sid)

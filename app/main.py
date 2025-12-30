@@ -101,7 +101,16 @@ async def websocket_endpoint(websocket: WebSocket, tail: str = ""):
     delegates to bridge_ws(ws, path_arg).
     This ensures percent-encoded segments (like call_id%3D70) are preserved.
     """
-    await websocket.accept()
+    print(f"[WS] ===== WebSocket connection attempt, tail={tail} =====")
+    
+    try:
+        await websocket.accept()
+        print(f"[WS] WebSocket accepted successfully")
+    except Exception as e:
+        print(f"[WS] ERROR: Failed to accept WebSocket: {e}")
+        import traceback
+        traceback.print_exc()
+        return
 
     # Build raw path_arg from ASGI scope to preserve percent-encoding + querystring
     try:
@@ -122,16 +131,20 @@ async def websocket_endpoint(websocket: WebSocket, tail: str = ""):
     except Exception:
         path_arg = "/ws"
 
+    print(f"[WS] Built path_arg: {path_arg}")
     logger.info("WebSocket connected: path_arg=%s", path_arg)
 
     # Lazy import of the bridge to avoid circular imports at module load time
     try:
         from app.services.deepgram_handler import bridge_ws  # type: ignore
+        print(f"[WS] bridge_ws imported successfully")
     except Exception as e:
+        print(f"[WS] ERROR: bridge_ws import failed: {e}")
         logger.exception("bridge_ws import failed: %s", e)
         bridge_ws = None  # type: ignore
 
     if bridge_ws is None:
+        print(f"[WS] ERROR: bridge_ws is None, closing connection")
         try:
             # send a small JSON error message to client before closing
             await websocket.send_text(json.dumps({"error": "bridge_ws_unavailable"}))

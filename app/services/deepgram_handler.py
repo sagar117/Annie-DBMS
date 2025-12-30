@@ -181,7 +181,11 @@ async def bridge_ws(ws, path_arg: str = None):
     ws: FastAPI WebSocket (has send_text, receive)
     path_arg: raw path + query (e.g. b'/ws/call_id%3D70' on some setups, or '/ws/70?agent=...')
     """
-    print(f"[bridge_ws] START: raw path_arg={path_arg!r}")
+    print(f"[bridge_ws] ==================== START ====================")
+    print(f"[bridge_ws] Received WebSocket connection")
+    print(f"[bridge_ws] raw path_arg={path_arg!r}")
+    print(f"[bridge_ws] WebSocket object type: {type(ws)}")
+    print(f"[bridge_ws] ===============================================")
 
     call_id = None
     agent = None
