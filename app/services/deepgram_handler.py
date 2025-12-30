@@ -281,6 +281,90 @@ async def bridge_ws(ws, path_arg: str = None):
         except Exception:
             pass
 
+    # --- Create Call record if call_id is None (incoming/outbound-simple flows) ---
+    if call_id is None:
+        try:
+            direction_vals = qs.get("direction") or []
+            direction = direction_vals[0] if direction_vals else "unknown"
+            
+            print(f"[bridge_ws] No call_id provided, direction={direction}. Creating Call record from query params...")
+            
+            from app import db, models
+            session = db.SessionLocal()
+            try:
+                # Extract call metadata from query params
+                from_number = (qs.get("from") or qs.get("From") or [""])[0]
+                to_number = (qs.get("to") or qs.get("To") or [""])[0]
+                call_sid = (qs.get("call_sid") or qs.get("CallSid") or [None])[0]
+                
+                # Try to find patient by phone number
+                patient_lookup = None
+                org_id_to_use = None
+                
+                if direction == "inbound" and from_number:
+                    # Incoming call - look up patient by caller number
+                    patient_lookup = session.query(models.Patient).filter(
+                        models.Patient.phone == from_number
+                    ).first()
+                elif direction == "outbound" and to_number:
+                    # Outbound call - look up patient by destination number
+                    patient_lookup = session.query(models.Patient).filter(
+                        models.Patient.phone == to_number
+                    ).first()
+                
+                if patient_lookup:
+                    patient = patient_lookup
+                    patient_id = patient.id
+                    org_id_to_use = patient.org_id
+                    print(f"[bridge_ws] Found patient: {patient.name} (ID: {patient.id}, Org: {org_id_to_use})")
+                else:
+                    # No patient found - try to get default org
+                    default_org = session.query(models.Organization).first()
+                    if default_org:
+                        org_id_to_use = default_org.id
+                        print(f"[bridge_ws] No patient found, using default org_id={org_id_to_use}")
+                    else:
+                        # Create a default org if none exists
+                        print(f"[bridge_ws] No org found, creating default Organization")
+                        new_org = models.Organization(name="Default Organization", email=None, address=None)
+                        session.add(new_org)
+                        session.commit()
+                        session.refresh(new_org)
+                        org_id_to_use = new_org.id
+                        print(f"[bridge_ws] Created default org with id={org_id_to_use}")
+                
+                # Create Call record
+                new_call = models.Call(
+                    org_id=org_id_to_use,
+                    patient_id=patient_id,
+                    agent=agent or "annie_RPM",
+                    status="initiated",
+                    twilio_call_sid=call_sid,
+                    start_time=None,
+                    end_time=None,
+                    transcript=None,
+                    summary=None,
+                )
+                session.add(new_call)
+                session.commit()
+                session.refresh(new_call)
+                call_id = new_call.id
+                
+                print(f"[bridge_ws] Created Call record with id={call_id} for {direction} call")
+                
+                # Fetch org for personalization
+                if org_id_to_use:
+                    org = session.query(models.Organization).filter(
+                        models.Organization.id == org_id_to_use
+                    ).first()
+                
+            finally:
+                session.close()
+        except Exception as e:
+            print(f"[bridge_ws] Error creating Call record from query params: {e}")
+            import traceback
+            traceback.print_exc()
+
     print(f"[bridge_ws] FINAL RESOLVE -> call_id={call_id} agent={agent}")
 
     # pick prompt file
