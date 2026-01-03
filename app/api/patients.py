@@ -149,7 +149,7 @@ def update_patient(patient_id: int, payload: Dict[str, Any], db_session: Session
         if existing_patient:
             raise HTTPException(status_code=400, detail="Another patient with the same phone number already exists in the organization")
 
-    allowed = {"patient_id", "name","fname","lname", "phone", "dob","address","email", "caregiver_name", "caregiver_email", "caregiver_phone"}
+    allowed = {"patient_id", "name","fname","lname", "phone", "dob","address","email", "caregiver_name", "caregiver_email", "caregiver_phone","imei_number"}
     updated = False
     for k, v in payload.items():
         if k in allowed:
@@ -209,6 +209,8 @@ def update_patient(patient_id: int, payload: schemas.PatientUpdate, db_session: 
     if not patient:
         raise HTTPException(status_code=404, detail="Patient not found")
 
+    logger.info(f"Updating patient {patient_id}. Current IMEI: {patient.imei_number}, New IMEI: {payload.imei_number}")
+
     if payload.name is not None:
         patient.name = payload.name
     if payload.phone is not None:
@@ -223,9 +225,13 @@ def update_patient(patient_id: int, payload: schemas.PatientUpdate, db_session: 
         patient.dob = payload.dob
     if payload.imei_number is not None:
         patient.imei_number = payload.imei_number
+        logger.info(f"Updated patient IMEI to: {patient.imei_number}")
 
     db_session.commit()
     db_session.refresh(patient)
+    
+    logger.info(f"After commit, patient IMEI: {patient.imei_number}")
+    
     return patient
 
 """
