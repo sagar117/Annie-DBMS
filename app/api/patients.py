@@ -221,6 +221,8 @@ def update_patient(patient_id: int, payload: schemas.PatientUpdate, db_session: 
             except ValueError:
                 raise HTTPException(status_code=400, detail="Invalid date format. Expected YYYY-MM-DD.")
         patient.dob = payload.dob
+    if payload.imei_number is not None:
+        patient.imei_number = payload.imei_number
 
     db_session.commit()
     db_session.refresh(patient)

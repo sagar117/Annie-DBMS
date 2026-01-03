@@ -57,6 +57,12 @@ class PatientCreate(BaseModel):
     caregiver_phone: Optional[str] = None
     imei_number: Optional[int] = None
 
+class PatientUpdate(BaseModel):
+    name: Optional[str] = None
+    phone: Optional[str] = None
+    dob: Optional[datetime] = None
+    imei_number: Optional[int] = None
+
 class PatientOut(BaseModel):
     id: int
     org_id: int
