@@ -714,3 +714,362 @@ def sync_healthassist_data(
         readings=None  # Don't return readings in response to keep it lightweight
     )
 
+
+@router.post("/sync-org-healthassist", response_model=schemas.HealthAssistOrgSyncResponse)
+def sync_org_healthassist(
+    request: schemas.HealthAssistOrgSyncRequest,
+    db_session: Session = Depends(get_db)
+):
+    """
+    Sync HealthAssist readings for all patients in an organization who have IMEI numbers.
+    
+    This endpoint will:
+    1. Get all patients in the organization with IMEI numbers
+    2. Call HealthAssist API for each patient
+    3. Save readings to the database (same logic as single patient sync)
+    4. Return detailed summary of sync results for each patient
+    """
+    
+    # Verify organization exists
+    org = db_session.query(models.Organization).filter(
+        models.Organization.id == request.org_id
+    ).first()
+    
+    if not org:
+        raise HTTPException(status_code=404, detail="Organization not found")
+    
+    # Get all patients with IMEI numbers in this organization
+    patients = db_session.query(models.Patient).filter(
+        models.Patient.org_id == request.org_id,
+        models.Patient.imei_number.isnot(None)
+    ).all()
+    
+    logger.info(f"Found {len(patients)} patients with IMEI numbers in org {org.name}")
+    
+    # Track overall statistics
+    total_patients_with_imei = len(patients)
+    patients_synced_successfully = 0
+    patients_failed = 0
+    patients_no_data = 0
+    total_new_readings = 0
+    total_updated_readings = 0
+    patient_details = []
+    
+    # Sync each patient
+    for patient in patients:
+        try:
+            logger.info(f"Syncing patient {patient.id} ({patient.name}) with IMEI {patient.imei_number}")
+            
+            # Use the same date range as single patient sync
+            end_date = datetime.now().date()
+            start_date = end_date - timedelta(days=30)
+            
+            # Prepare request parameters
+            params = {
+                'start_date': start_date.strftime("%Y-%m-%d"),
+                'end_date': end_date.strftime("%Y-%m-%d"),
+                'imei': str(patient.imei_number)
+            }
+            
+            # Prepare headers with authentication
+            headers = {}
+            if HEALTHASSIST_API_KEY:
+                headers['Authorization'] = f'Bearer {HEALTHASSIST_API_KEY}'
+            
+            auth = None
+            if HEALTHASSIST_API_USERNAME and HEALTHASSIST_API_PASSWORD:
+                auth = (HEALTHASSIST_API_USERNAME, HEALTHASSIST_API_PASSWORD)
+            
+            if HEALTHASSIST_API_KEY and 'Authorization' not in headers:
+                params['api_key'] = HEALTHASSIST_API_KEY
+            
+            # Call HealthAssist API
+            response = requests.get(
+                HEALTHASSIST_API_URL,
+                params=params,
+                headers=headers,
+                auth=auth,
+                timeout=30
+            )
+            
+            if response.status_code != 200:
+                logger.error(f"HealthAssist API error for patient {patient.id}: {response.status_code}")
+                patients_failed += 1
+                patient_details.append(schemas.HealthAssistPatientSyncDetail(
+                    patient_id=patient.id,
+                    patient_name=patient.name,
+                    imei_number=patient.imei_number,
+                    status='error',
+                    message=f"API returned status {response.status_code}",
+                    new_readings_count=0,
+                    updated_readings_count=0,
+                    skipped_readings_count=0,
+                    synced_dates=[]
+                ))
+                continue
+            
+            healthassist_data = response.json()
+            
+            # Process response - same logic as single patient sync
+            if not isinstance(healthassist_data, dict) or 'users' not in healthassist_data:
+                patients_failed += 1
+                patient_details.append(schemas.HealthAssistPatientSyncDetail(
+                    patient_id=patient.id,
+                    patient_name=patient.name,
+                    imei_number=patient.imei_number,
+                    status='error',
+                    message='Invalid response format from HealthAssist',
+                    new_readings_count=0,
+                    updated_readings_count=0,
+                    skipped_readings_count=0,
+                    synced_dates=[]
+                ))
+                continue
+            
+            users = healthassist_data.get('users', [])
+            if not users:
+                patients_no_data += 1
+                patient_details.append(schemas.HealthAssistPatientSyncDetail(
+                    patient_id=patient.id,
+                    patient_name=patient.name,
+                    imei_number=patient.imei_number,
+                    status='no_data',
+                    message='No user data available from HealthAssist',
+                    new_readings_count=0,
+                    updated_readings_count=0,
+                    skipped_readings_count=0,
+                    synced_dates=[]
+                ))
+                continue
+            
+            user_data = users[0]
+            vitals = user_data.get('vitals', {})
+            
+            if not vitals:
+                patients_no_data += 1
+                patient_details.append(schemas.HealthAssistPatientSyncDetail(
+                    patient_id=patient.id,
+                    patient_name=patient.name,
+                    imei_number=patient.imei_number,
+                    status='no_data',
+                    message='No vitals data available',
+                    new_readings_count=0,
+                    updated_readings_count=0,
+                    skipped_readings_count=0,
+                    synced_dates=[]
+                ))
+                continue
+            
+            # Organize readings by date - same logic as single patient sync
+            readings_by_date = {}
+            
+            # Process steps
+            for step_entry in vitals.get('steps', []):
+                try:
+                    datetime_str = step_entry.get('datetime', '')
+                    reading_date = datetime.strptime(datetime_str[:10], "%Y-%m-%d").date()
+                    
+                    if reading_date not in readings_by_date:
+                        readings_by_date[reading_date] = {
+                            'steps': [],
+                            'heart_rate': [],
+                            'spo2': [],
+                            'temperature': []
+                        }
+                    
+                    readings_by_date[reading_date]['steps'].append(step_entry.get('steps', 0))
+                except Exception as e:
+                    logger.warning(f"Error processing step entry for patient {patient.id}: {e}")
+                    continue
+            
+            # Process heart rate
+            for hr_entry in vitals.get('heartrate', []):
+                try:
+                    datetime_str = hr_entry.get('datetime', '')
+                    reading_date = datetime.strptime(datetime_str[:10], "%Y-%m-%d").date()
+                    
+                    if reading_date not in readings_by_date:
+                        readings_by_date[reading_date] = {
+                            'steps': [],
+                            'heart_rate': [],
+                            'spo2': [],
+                            'temperature': []
+                        }
+                    
+                    readings_by_date[reading_date]['heart_rate'].append(hr_entry.get('heart_rate', 0))
+                except Exception as e:
+                    logger.warning(f"Error processing heart rate entry for patient {patient.id}: {e}")
+                    continue
+            
+            # Process SpO2
+            for spo2_entry in vitals.get('spo2', []):
+                try:
+                    datetime_str = spo2_entry.get('datetime', '')
+                    reading_date = datetime.strptime(datetime_str[:10], "%Y-%m-%d").date()
+                    
+                    if reading_date not in readings_by_date:
+                        readings_by_date[reading_date] = {
+                            'steps': [],
+                            'heart_rate': [],
+                            'spo2': [],
+                            'temperature': []
+                        }
+                    
+                    spo2_value = spo2_entry.get('spo2') or spo2_entry.get('blood_oxygen')
+                    if spo2_value:
+                        readings_by_date[reading_date]['spo2'].append(spo2_value)
+                except Exception as e:
+                    logger.warning(f"Error processing SpO2 entry for patient {patient.id}: {e}")
+                    continue
+            
+            # Process temperature
+            for temp_entry in vitals.get('temperature', []):
+                try:
+                    datetime_str = temp_entry.get('datetime', '')
+                    reading_date = datetime.strptime(datetime_str[:10], "%Y-%m-%d").date()
+                    
+                    if reading_date not in readings_by_date:
+                        readings_by_date[reading_date] = {
+                            'steps': [],
+                            'heart_rate': [],
+                            'spo2': [],
+                            'temperature': []
+                        }
+                    
+                    temp_value = temp_entry.get('temperature')
+                    if temp_value:
+                        readings_by_date[reading_date]['temperature'].append(temp_value)
+                except Exception as e:
+                    logger.warning(f"Error processing temperature entry for patient {patient.id}: {e}")
+                    continue
+            
+            # Save readings - same logic as single patient sync
+            new_count = 0
+            updated_count = 0
+            skipped_count = 0
+            synced_dates = []
+            
+            for reading_date, vitals_data in readings_by_date.items():
+                try:
+                    # Calculate aggregated values (SUM for steps, AVERAGE for heart_rate/spo2)
+                    steps_sum = sum(vitals_data['steps']) if vitals_data['steps'] else None
+                    hr_avg = int(sum(vitals_data['heart_rate']) / len(vitals_data['heart_rate'])) if vitals_data['heart_rate'] else None
+                    spo2_avg = int(sum(vitals_data['spo2']) / len(vitals_data['spo2'])) if vitals_data['spo2'] else None
+                    
+                    # Create structured readings data
+                    readings_data = {
+                        'steps': steps_sum,
+                        'heart_rate': hr_avg,
+                        'blood_oxygen': spo2_avg,
+                        'sleep': None
+                    }
+                    
+                    # Check if reading already exists
+                    existing_reading = db_session.query(models.HMESReading).filter(
+                        models.HMESReading.patient_id == patient.id,
+                        func.date(models.HMESReading.readings_date) == reading_date
+                    ).first()
+                    
+                    readings_json = _json.dumps(readings_data)
+                    
+                    if existing_reading:
+                        # Compare data
+                        existing_data = _json.loads(existing_reading.readings)
+                        
+                        if existing_data == readings_data:
+                            skipped_count += 1
+                            continue
+                        else:
+                            # Update existing reading
+                            existing_reading.readings = readings_json
+                            existing_reading.updated_at = datetime.utcnow()
+                            db_session.add(existing_reading)
+                            updated_count += 1
+                            synced_dates.append(reading_date)
+                    else:
+                        # Create new reading
+                        new_reading = models.HMESReading(
+                            org_id=patient.org_id,
+                            patient_id=patient.id,
+                            readings_date=datetime.combine(reading_date, datetime.min.time()),
+                            readings=readings_json
+                        )
+                        db_session.add(new_reading)
+                        new_count += 1
+                        synced_dates.append(reading_date)
+                        
+                except Exception as e:
+                    logger.error(f"Error processing reading for patient {patient.id}, date {reading_date}: {e}")
+                    skipped_count += 1
+                    continue
+            
+            # Commit changes for this patient
+            try:
+                db_session.commit()
+            except Exception as e:
+                db_session.rollback()
+                logger.error(f"Error committing readings for patient {patient.id}: {e}")
+                patients_failed += 1
+                patient_details.append(schemas.HealthAssistPatientSyncDetail(
+                    patient_id=patient.id,
+                    patient_name=patient.name,
+                    imei_number=patient.imei_number,
+                    status='error',
+                    message=f"Database error: {str(e)}",
+                    new_readings_count=0,
+                    updated_readings_count=0,
+                    skipped_readings_count=0,
+                    synced_dates=[]
+                ))
+                continue
+            
+            # Determine status for this patient
+            if new_count == 0 and updated_count == 0:
+                patients_no_data += 1
+                status = 'no_data'
+                message = 'No new readings to sync'
+            else:
+                patients_synced_successfully += 1
+                status = 'success'
+                message = f"Synced {new_count + updated_count} readings"
+                total_new_readings += new_count
+                total_updated_readings += updated_count
+            
+            patient_details.append(schemas.HealthAssistPatientSyncDetail(
+                patient_id=patient.id,
+                patient_name=patient.name,
+                imei_number=patient.imei_number,
+                status=status,
+                message=message,
+                new_readings_count=new_count,
+                updated_readings_count=updated_count,
+                skipped_readings_count=skipped_count,
+                synced_dates=sorted(set(synced_dates))
+            ))
+            
+        except Exception as e:
+            logger.error(f"Error syncing patient {patient.id}: {str(e)}")
+            patients_failed += 1
+            patient_details.append(schemas.HealthAssistPatientSyncDetail(
+                patient_id=patient.id,
+                patient_name=patient.name,
+                imei_number=patient.imei_number,
+                status='error',
+                message=f"Error: {str(e)}",
+                new_readings_count=0,
+                updated_readings_count=0,
+                skipped_readings_count=0,
+                synced_dates=[]
+            ))
+    
+    return schemas.HealthAssistOrgSyncResponse(
+        org_id=org.id,
+        org_name=org.name,
+        total_patients_with_imei=total_patients_with_imei,
+        patients_synced_successfully=patients_synced_successfully,
+        patients_failed=patients_failed,
+        patients_no_data=patients_no_data,
+        total_new_readings=total_new_readings,
+        total_updated_readings=total_updated_readings,
+        patient_details=patient_details
+    )

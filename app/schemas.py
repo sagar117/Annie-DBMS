@@ -275,3 +275,33 @@ class HealthAssistSyncResponse(BaseModel):
     updated_readings_count: int
     skipped_readings_count: int
     readings: Optional[List[HMESReadingOut]] = None
+
+
+# HealthAssist Org Sync Schemas
+class HealthAssistOrgSyncRequest(BaseModel):
+    org_id: int
+
+
+class HealthAssistPatientSyncDetail(BaseModel):
+    patient_id: int
+    patient_name: str
+    imei_number: Optional[int]
+    status: str  # "success" | "error" | "no_data"
+    message: str
+    new_readings_count: int
+    updated_readings_count: int
+    skipped_readings_count: int
+    synced_dates: List[date]
+
+
+class HealthAssistOrgSyncResponse(BaseModel):
+    org_id: int
+    org_name: str
+    total_patients_with_imei: int
+    patients_synced_successfully: int
+    patients_failed: int
+    patients_no_data: int
+    total_new_readings: int
+    total_updated_readings: int
+    patient_details: List[HealthAssistPatientSyncDetail]
+
