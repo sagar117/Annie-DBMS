@@ -1,5 +1,5 @@
 from pydantic import BaseModel, EmailStr, ConfigDict
-from typing import Optional, List, Dict, Any
+from typing import Optional, List, Dict, Any, Union
 from datetime import datetime, date
 
 # User Schemas
@@ -135,10 +135,11 @@ class RoleOut(BaseModel):
 
 # HMES Reading Schemas
 class HMESReadingsData(BaseModel):
-    steps: Optional[int] = None
-    heart_rate: Optional[int] = None
-    blood_oxygen: Optional[int] = None
-    sleep: Optional[float] = None  # hours
+    steps: Optional[Union[int, List[Dict[str, Any]]]] = None
+    heart_rate: Optional[Union[int, List[Dict[str, Any]]]] = None
+    blood_oxygen: Optional[Union[int, List[Dict[str, Any]]]] = None
+    sleep: Optional[Union[float, List[Dict[str, Any]]]] = None  # hours
+    temperature: Optional[List[Dict[str, Any]]] = None
 
 
 class HMESReadingCreate(BaseModel):

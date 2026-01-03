@@ -428,6 +428,11 @@ def sync_healthassist_data(
         response.raise_for_status()
         healthassist_data = response.json()
         
+        # Log the response structure for debugging
+        logger.info(f"HealthAssist API response type: {type(healthassist_data)}")
+        if isinstance(healthassist_data, dict):
+            logger.info(f"HealthAssist API response keys: {list(healthassist_data.keys())}")
+        
     except requests.exceptions.HTTPError as e:
         # Specific handling for 401 Unauthorized
         if e.response.status_code == 401:
@@ -467,10 +472,51 @@ def sync_healthassist_data(
         )
     
     # Process the response
-    if not healthassist_data or not isinstance(healthassist_data, list):
+    # HealthAssist returns: {'start_date': '...', 'end_date': '...', 'users': [...]}
+    # Each user has 'vitals' object with arrays: steps, heartrate, spo2, temperature
+    
+    if not isinstance(healthassist_data, dict) or 'users' not in healthassist_data:
+        logger.warning(f"Unexpected HealthAssist response format. Keys: {list(healthassist_data.keys()) if isinstance(healthassist_data, dict) else 'not a dict'}")
+        return schemas.HealthAssistSyncResponse(
+            status="error",
+            message="Invalid response format from HealthAssist",
+            patient_id=patient.id,
+            patient_name=patient.name,
+            imei_number=patient.imei_number,
+            synced_dates=[],
+            new_readings_count=0,
+            updated_readings_count=0,
+            skipped_readings_count=0,
+            readings=[]
+        )
+    
+    users = healthassist_data.get('users', [])
+    if not users:
+        logger.info("No users found in HealthAssist response")
         return schemas.HealthAssistSyncResponse(
             status="up_to_date",
-            message="No new readings available from HealthAssist",
+            message="No user data available from HealthAssist",
+            patient_id=patient.id,
+            patient_name=patient.name,
+            imei_number=patient.imei_number,
+            synced_dates=[],
+            new_readings_count=0,
+            updated_readings_count=0,
+            skipped_readings_count=0,
+            readings=[]
+        )
+    
+    # Process the first user (or find matching user by IMEI)
+    user_data = users[0]
+    logger.info(f"Processing user: {user_data.get('user_id')}, IMEI: {user_data.get('imei')}")
+    
+    # Extract vitals object
+    vitals = user_data.get('vitals', {})
+    if not vitals:
+        logger.info("No vitals data found for user")
+        return schemas.HealthAssistSyncResponse(
+            status="up_to_date",
+            message="No vitals data available from HealthAssist",
             patient_id=patient.id,
             patient_name=patient.name,
             imei_number=patient.imei_number,
@@ -488,31 +534,115 @@ def sync_healthassist_data(
     synced_dates = []
     synced_readings = []
     
-    for data_entry in healthassist_data:
+    # Organize readings by date - combine all vitals from same date
+    readings_by_date = {}
+    
+    # Process steps
+    for step_entry in vitals.get('steps', []):
         try:
-            # Parse the date from HealthAssist data
-            # Assuming the API returns a 'date' field in format 'YYYY-MM-DD'
-            reading_date_str = data_entry.get("date") or data_entry.get("reading_date")
-            if not reading_date_str:
-                logger.warning(f"Skipping entry without date: {data_entry}")
-                skipped_count += 1
-                continue
+            datetime_str = step_entry.get('datetime', '')
+            reading_date = datetime.strptime(datetime_str[:10], "%Y-%m-%d").date()
             
-            # Parse date string to datetime
-            reading_datetime = datetime.strptime(reading_date_str, "%Y-%m-%d")
+            if reading_date not in readings_by_date:
+                readings_by_date[reading_date] = {
+                    'steps': [],
+                    'heart_rate': [],
+                    'spo2': [],
+                    'temperature': []
+                }
             
-            # Extract health metrics
+            readings_by_date[reading_date]['steps'].append({
+                'datetime': datetime_str,
+                'value': step_entry.get('steps')
+            })
+        except Exception as e:
+            logger.warning(f"Error processing step entry: {e}")
+            continue
+    
+    # Process heart rate
+    for hr_entry in vitals.get('heartrate', []):
+        try:
+            datetime_str = hr_entry.get('datetime', '')
+            reading_date = datetime.strptime(datetime_str[:10], "%Y-%m-%d").date()
+            
+            if reading_date not in readings_by_date:
+                readings_by_date[reading_date] = {
+                    'steps': [],
+                    'heart_rate': [],
+                    'spo2': [],
+                    'temperature': []
+                }
+            
+            readings_by_date[reading_date]['heart_rate'].append({
+                'datetime': datetime_str,
+                'value': hr_entry.get('heart_rate')
+            })
+        except Exception as e:
+            logger.warning(f"Error processing heart rate entry: {e}")
+            continue
+    
+    # Process SpO2
+    for spo2_entry in vitals.get('spo2', []):
+        try:
+            datetime_str = spo2_entry.get('datetime', '')
+            reading_date = datetime.strptime(datetime_str[:10], "%Y-%m-%d").date()
+            
+            if reading_date not in readings_by_date:
+                readings_by_date[reading_date] = {
+                    'steps': [],
+                    'heart_rate': [],
+                    'spo2': [],
+                    'temperature': []
+                }
+            
+            readings_by_date[reading_date]['spo2'].append({
+                'datetime': datetime_str,
+                'value': spo2_entry.get('spo2') or spo2_entry.get('blood_oxygen')
+            })
+        except Exception as e:
+            logger.warning(f"Error processing SpO2 entry: {e}")
+            continue
+    
+    # Process temperature
+    for temp_entry in vitals.get('temperature', []):
+        try:
+            datetime_str = temp_entry.get('datetime', '')
+            reading_date = datetime.strptime(datetime_str[:10], "%Y-%m-%d").date()
+            
+            if reading_date not in readings_by_date:
+                readings_by_date[reading_date] = {
+                    'steps': [],
+                    'heart_rate': [],
+                    'spo2': [],
+                    'temperature': []
+                }
+            
+            readings_by_date[reading_date]['temperature'].append({
+                'datetime': datetime_str,
+                'value': temp_entry.get('temperature')
+            })
+        except Exception as e:
+            logger.warning(f"Error processing temperature entry: {e}")
+            continue
+    
+    logger.info(f"Organized readings into {len(readings_by_date)} dates")
+    
+    # Now save readings grouped by date
+    for reading_date, vitals_data in readings_by_date.items():
+        try:
+            # Create structured readings data with all vitals from this date
             readings_data = schemas.HMESReadingsData(
-                steps=data_entry.get("steps"),
-                heart_rate=data_entry.get("heart_rate") or data_entry.get("heartRate"),
-                blood_oxygen=data_entry.get("blood_oxygen") or data_entry.get("spo2") or data_entry.get("oxygen"),
-                sleep=data_entry.get("sleep")  # in hours
+                steps=vitals_data.get('steps'),
+                heart_rate=vitals_data.get('heart_rate'),
+                blood_oxygen=vitals_data.get('spo2'),
+                sleep=None,  # Not provided in current HealthAssist response
+                temperature=vitals_data.get('temperature')
             )
             
             # Check if reading already exists for this patient and date
             existing_reading = db_session.query(models.HMESReading).filter(
                 models.HMESReading.patient_id == patient.id,
-                func.date(models.HMESReading.readings_date) == reading_datetime.date()
+                func.date(models.HMESReading.readings_date) == reading_date
             ).first()
             
             readings_json = _json.dumps(readings_data.dict())
@@ -532,7 +662,7 @@ def sync_healthassist_data(
                     existing_reading.updated_at = datetime.utcnow()
                     db_session.add(existing_reading)
                     updated_count += 1
-                    synced_dates.append(reading_datetime.date())
+                    synced_dates.append(reading_date)
                     
                     # Prepare for response
                     existing_reading.readings = new_data
@@ -542,12 +672,12 @@ def sync_healthassist_data(
                 new_reading = models.HMESReading(
                     org_id=patient.org_id,
                     patient_id=patient.id,
-                    readings_date=reading_datetime,
+                    readings_date=datetime.combine(reading_date, datetime.min.time()),
                     readings=readings_json
                 )
                 db_session.add(new_reading)
                 new_count += 1
-                synced_dates.append(reading_datetime.date())
+                synced_dates.append(reading_date)
                 
                 # Prepare for response (need to flush to get ID)
                 db_session.flush()
@@ -555,7 +685,7 @@ def sync_healthassist_data(
                 synced_readings.append(new_reading)
                 
         except Exception as e:
-            logger.error(f"Error processing HealthAssist entry: {e}, Data: {data_entry}")
+            logger.error(f"Error processing HealthAssist reading for date {reading_date}: {e}")
             skipped_count += 1
             continue
     
