@@ -139,7 +139,6 @@ class HMESReadingsData(BaseModel):
     heart_rate: Optional[int] = None
     blood_oxygen: Optional[int] = None
     sleep: Optional[float] = None  # hours
-    temperature: Optional[float] = None
 
 
 class HMESReadingCreate(BaseModel):

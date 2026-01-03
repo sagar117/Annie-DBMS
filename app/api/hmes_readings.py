@@ -537,7 +537,7 @@ def sync_healthassist_data(
     # Organize readings by date - combine all vitals from same date
     readings_by_date = {}
     
-    # Process steps
+    # Process steps - collect all step values per date
     for step_entry in vitals.get('steps', []):
         try:
             datetime_str = step_entry.get('datetime', '')
@@ -547,19 +547,17 @@ def sync_healthassist_data(
                 readings_by_date[reading_date] = {
                     'steps': [],
                     'heart_rate': [],
-                    'spo2': [],
-                    'temperature': []
+                    'spo2': []
                 }
             
-            readings_by_date[reading_date]['steps'].append({
-                'datetime': datetime_str,
-                'value': step_entry.get('steps')
-            })
+            step_value = step_entry.get('steps')
+            if step_value is not None:
+                readings_by_date[reading_date]['steps'].append(step_value)
         except Exception as e:
             logger.warning(f"Error processing step entry: {e}")
             continue
     
-    # Process heart rate
+    # Process heart rate - collect all heart rate values per date
     for hr_entry in vitals.get('heartrate', []):
         try:
             datetime_str = hr_entry.get('datetime', '')
@@ -569,19 +567,17 @@ def sync_healthassist_data(
                 readings_by_date[reading_date] = {
                     'steps': [],
                     'heart_rate': [],
-                    'spo2': [],
-                    'temperature': []
+                    'spo2': []
                 }
             
-            readings_by_date[reading_date]['heart_rate'].append({
-                'datetime': datetime_str,
-                'value': hr_entry.get('heart_rate')
-            })
+            hr_value = hr_entry.get('heart_rate')
+            if hr_value is not None:
+                readings_by_date[reading_date]['heart_rate'].append(hr_value)
         except Exception as e:
             logger.warning(f"Error processing heart rate entry: {e}")
             continue
     
-    # Process SpO2
+    # Process SpO2 - collect all SpO2 values per date
     for spo2_entry in vitals.get('spo2', []):
         try:
             datetime_str = spo2_entry.get('datetime', '')
@@ -591,52 +587,32 @@ def sync_healthassist_data(
                 readings_by_date[reading_date] = {
                     'steps': [],
                     'heart_rate': [],
-                    'spo2': [],
-                    'temperature': []
+                    'spo2': []
                 }
             
-            readings_by_date[reading_date]['spo2'].append({
-                'datetime': datetime_str,
-                'value': spo2_entry.get('spo2') or spo2_entry.get('blood_oxygen')
-            })
+            spo2_value = spo2_entry.get('spo2') or spo2_entry.get('blood_oxygen')
+            if spo2_value is not None:
+                readings_by_date[reading_date]['spo2'].append(spo2_value)
         except Exception as e:
             logger.warning(f"Error processing SpO2 entry: {e}")
             continue
     
-    # Process temperature
-    for temp_entry in vitals.get('temperature', []):
-        try:
-            datetime_str = temp_entry.get('datetime', '')
-            reading_date = datetime.strptime(datetime_str[:10], "%Y-%m-%d").date()
-            
-            if reading_date not in readings_by_date:
-                readings_by_date[reading_date] = {
-                    'steps': [],
-                    'heart_rate': [],
-                    'spo2': [],
-                    'temperature': []
-                }
-            
-            readings_by_date[reading_date]['temperature'].append({
-                'datetime': datetime_str,
-                'value': temp_entry.get('temperature')
-            })
-        except Exception as e:
-            logger.warning(f"Error processing temperature entry: {e}")
-            continue
-    
     logger.info(f"Organized readings into {len(readings_by_date)} dates")
     
-    # Now save readings grouped by date
+    # Now save readings grouped by date with aggregated values
     for reading_date, vitals_data in readings_by_date.items():
         try:
-            # Create structured readings data with all vitals from this date
+            # Aggregate values: SUM for steps, AVERAGE for heart_rate and spo2
+            total_steps = sum(vitals_data.get('steps', [])) if vitals_data.get('steps') else None
+            avg_heart_rate = round(sum(vitals_data.get('heart_rate', [])) / len(vitals_data.get('heart_rate', [1]))) if vitals_data.get('heart_rate') else None
+            avg_spo2 = round(sum(vitals_data.get('spo2', [])) / len(vitals_data.get('spo2', [1]))) if vitals_data.get('spo2') else None
+            
+            # Create structured readings data with aggregated values
             readings_data = schemas.HMESReadingsData(
-                steps=vitals_data.get('steps'),
-                heart_rate=vitals_data.get('heart_rate'),
-                blood_oxygen=vitals_data.get('spo2'),
-                sleep=None,  # Not provided in current HealthAssist response
-                temperature=vitals_data.get('temperature')
+                steps=total_steps,
+                heart_rate=avg_heart_rate,
+                blood_oxygen=avg_spo2,
+                sleep=None  # Not provided in current HealthAssist response
             )
             
             # Check if reading already exists for this patient and date
