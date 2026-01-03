@@ -55,6 +55,7 @@ class PatientCreate(BaseModel):
     caregiver_name: Optional[str] = None
     caregiver_email: Optional[EmailStr] = None
     caregiver_phone: Optional[str] = None
+    imei_number: Optional[int] = None
 
 class PatientOut(BaseModel):
     id: int
@@ -69,6 +70,7 @@ class PatientOut(BaseModel):
     caregiver_name: Optional[str] = None
     caregiver_email: Optional[EmailStr] = None
     caregiver_phone: Optional[str] = None
+    imei_number: Optional[int] = None
     class Config:
         orm_mode = True
 
