@@ -630,45 +630,13 @@ def sync_healthassist_data(
     # Now save readings grouped by date
     for reading_date, vitals_data in readings_by_date.items():
         try:
-            # Aggregate vitals data for this date
-            # Steps: Sum all steps for the day
-            total_steps = None
-            if vitals_data.get('steps'):
-                total_steps = sum(entry['value'] for entry in vitals_data['steps'] if entry['value'] is not None)
-            
-            # Heart Rate: Calculate average
-            avg_heart_rate = None
-            if vitals_data.get('heart_rate'):
-                hr_values = [entry['value'] for entry in vitals_data['heart_rate'] if entry['value'] is not None]
-                if hr_values:
-                    avg_heart_rate = int(sum(hr_values) / len(hr_values))
-            
-            # SpO2: Calculate average
-            avg_spo2 = None
-            if vitals_data.get('spo2'):
-                spo2_values = [entry['value'] for entry in vitals_data['spo2'] if entry['value'] is not None]
-                if spo2_values:
-                    avg_spo2 = int(sum(spo2_values) / len(spo2_values))
-            
-            # Temperature: Calculate average
-            avg_temperature = None
-            if vitals_data.get('temperature'):
-                temp_values = [entry['value'] for entry in vitals_data['temperature'] if entry['value'] is not None]
-                if temp_values:
-                    avg_temperature = round(sum(temp_values) / len(temp_values), 1)
-            
-            # Create structured readings data with aggregated values
+            # Create structured readings data with all vitals from this date
             readings_data = schemas.HMESReadingsData(
-                steps=total_steps,
+                steps=vitals_data.get('steps'),
                 heart_rate=vitals_data.get('heart_rate'),
                 blood_oxygen=vitals_data.get('spo2'),
-            # Create structured readings data with aggregated values
-            readings_data = schemas.HMESReadingsData(
-                steps=total_steps,
-                heart_rate=avg_heart_rate,
-                blood_oxygen=avg_spo2,
                 sleep=None,  # Not provided in current HealthAssist response
-                temperature=avg_temperature
+                temperature=vitals_data.get('temperature')
             )
             
             # Check if reading already exists for this patient and date
@@ -696,17 +664,9 @@ def sync_healthassist_data(
                     updated_count += 1
                     synced_dates.append(reading_date)
                     
-                    # Prepare for response (create a copy with dict readings)
-                    response_reading = type('obj', (object,), {
-                        'id': existing_reading.id,
-                        'org_id': existing_reading.org_id,
-                        'patient_id': existing_reading.patient_id,
-                        'readings_date': existing_reading.readings_date,
-                        'readings': new_data,
-                        'created_at': existing_reading.created_at,
-                        'updated_at': datetime.utcnow()
-                    })()
-                    synced_readings.append(response_reading)
+                    # Prepare for response
+                    existing_reading.readings = new_data
+                    synced_readings.append(existing_reading)
             else:
                 # Create new reading
                 new_reading = models.HMESReading(
@@ -719,18 +679,10 @@ def sync_healthassist_data(
                 new_count += 1
                 synced_dates.append(reading_date)
                 
-                # Prepare for response (need to flush to get ID, then create response copy)
+                # Prepare for response (need to flush to get ID)
                 db_session.flush()
-                response_reading = type('obj', (object,), {
-                    'id': new_reading.id,
-                    'org_id': new_reading.org_id,
-                    'patient_id': new_reading.patient_id,
-                    'readings_date': new_reading.readings_date,
-                    'readings': readings_data.dict(),
-                    'created_at': new_reading.created_at,
-                    'updated_at': new_reading.updated_at
-                })()
-                synced_readings.append(response_reading)
+                new_reading.readings = readings_data.dict()
+                synced_readings.append(new_reading)
                 
         except Exception as e:
             logger.error(f"Error processing HealthAssist reading for date {reading_date}: {e}")
