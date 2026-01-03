@@ -6,11 +6,21 @@ import json as _json
 import logging
 from sqlalchemy.sql.functions import func
 import requests
+import os
 
 from app import db, models, schemas
 
 router = APIRouter(prefix="/api/hmes_readings", tags=["hmes_readings"])
 logger = logging.getLogger(__name__)
+
+# HealthAssist API Configuration
+HEALTHASSIST_API_URL = os.getenv(
+    "HEALTHASSIST_API_URL",
+    "https://healthassist.wellcaretoday.com/integrations/getHealthData.php"
+)
+HEALTHASSIST_API_KEY = os.getenv("HEALTHASSIST_API_KEY")
+HEALTHASSIST_API_USERNAME = os.getenv("HEALTHASSIST_API_USERNAME")
+HEALTHASSIST_API_PASSWORD = os.getenv("HEALTHASSIST_API_PASSWORD")
 
 
 def get_db():
@@ -368,21 +378,75 @@ def sync_healthassist_data(
     end_date = _date.today()
     start_date = end_date - timedelta(days=30)
     
-    # Call HealthAssist API
-    healthassist_url = "https://healthassist.wellcaretoday.com/integrations/getHealthData.php"
+    # Prepare request parameters
+    params = {
+        "start_date": start_date.strftime("%Y-%m-%d"),
+        "end_date": end_date.strftime("%Y-%m-%d"),
+        "imei": str(patient.imei_number)
+    }
     
+    # Prepare authentication headers
+    headers = {}
+    auth = None
+    
+    # Add API key if configured (try multiple common header formats)
+    if HEALTHASSIST_API_KEY:
+        # Try common API key header formats
+        headers["Authorization"] = f"Bearer {HEALTHASSIST_API_KEY}"
+        headers["X-API-Key"] = HEALTHASSIST_API_KEY
+        # Some APIs also accept API key as query param
+        params["api_key"] = HEALTHASSIST_API_KEY
+        logger.info("Using API Key authentication")
+    
+    # Add Basic Auth if configured
+    if HEALTHASSIST_API_USERNAME and HEALTHASSIST_API_PASSWORD:
+        auth = (HEALTHASSIST_API_USERNAME, HEALTHASSIST_API_PASSWORD)
+        logger.info("Using Basic authentication")
+    
+    # Warning if no authentication configured
+    if not HEALTHASSIST_API_KEY and not (HEALTHASSIST_API_USERNAME and HEALTHASSIST_API_PASSWORD):
+        logger.warning(
+            "⚠️  No HealthAssist API authentication configured! "
+            "Set HEALTHASSIST_API_KEY or HEALTHASSIST_API_USERNAME/PASSWORD environment variables. "
+            "You will likely get 401 Unauthorized errors."
+        )
+    
+    # Call HealthAssist API
     try:
+        logger.info(f"Calling HealthAssist API for IMEI {patient.imei_number}")
         response = requests.get(
-            healthassist_url,
-            params={
-                "start_date": start_date.strftime("%Y-%m-%d"),
-                "end_date": end_date.strftime("%Y-%m-%d"),
-                "imei": str(patient.imei_number)
-            },
+            HEALTHASSIST_API_URL,
+            params=params,
+            headers=headers if headers else None,
+            auth=auth,
             timeout=30  # 30 second timeout
         )
+        
+        # Log the actual URL being called (without sensitive data)
+        logger.info(f"HealthAssist API URL: {response.url.split('?')[0]}")
+        
         response.raise_for_status()
         healthassist_data = response.json()
+        
+    except requests.exceptions.HTTPError as e:
+        # Specific handling for 401 Unauthorized
+        if e.response.status_code == 401:
+            logger.error(f"HealthAssist API authentication failed (401 Unauthorized)")
+            raise HTTPException(
+                status_code=502,
+                detail=(
+                    "HealthAssist API authentication failed. "
+                    "Please configure HEALTHASSIST_API_KEY or "
+                    "HEALTHASSIST_API_USERNAME/PASSWORD environment variables. "
+                    "Contact HealthAssist support for API credentials."
+                )
+            )
+        else:
+            logger.error(f"HealthAssist API HTTP error: {e}")
+            raise HTTPException(
+                status_code=502,
+                detail=f"HealthAssist API error: {e.response.status_code} - {e.response.reason}"
+            )
         
     except requests.exceptions.Timeout:
         raise HTTPException(
