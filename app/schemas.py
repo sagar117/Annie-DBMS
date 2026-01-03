@@ -248,3 +248,24 @@ class TodoOut(BaseModel):
     updated_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
+
+
+# HealthAssist Sync Schemas
+class HealthAssistSyncRequest(BaseModel):
+    patient_id: Optional[int] = None
+    imei_number: Optional[int] = None
+    # If both provided, patient_id takes precedence
+    # At least one must be provided
+
+
+class HealthAssistSyncResponse(BaseModel):
+    status: str  # "success" | "up_to_date" | "partial" | "error"
+    message: str
+    patient_id: int
+    patient_name: str
+    imei_number: Optional[int]
+    synced_dates: List[date]
+    new_readings_count: int
+    updated_readings_count: int
+    skipped_readings_count: int
+    readings: Optional[List[HMESReadingOut]] = None

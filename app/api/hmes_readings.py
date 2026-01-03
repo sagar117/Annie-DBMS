@@ -1,10 +1,11 @@
 from fastapi import APIRouter, HTTPException, Depends, Query
 from sqlalchemy.orm import Session
 from typing import List, Optional
-from datetime import datetime, date as _date
+from datetime import datetime, date as _date, timedelta
 import json as _json
 import logging
 from sqlalchemy.sql.functions import func
+import requests
 
 from app import db, models, schemas
 
@@ -312,3 +313,220 @@ def delete_hmes_reading(reading_id: int, db_session: Session = Depends(get_db)):
     db_session.commit()
     
     return {"message": "HMES reading deleted successfully", "id": reading_id}
+
+
+# -------------------------------
+# Sync HealthAssist Data
+# -------------------------------
+@router.post("/sync-healthassist", response_model=schemas.HealthAssistSyncResponse)
+def sync_healthassist_data(
+    request: schemas.HealthAssistSyncRequest,
+    db_session: Session = Depends(get_db)
+):
+    """
+    Sync health data from HealthAssist server for a patient.
+    Fetches data from 1 month ago to today.
+    
+    - If patient has IMEI number, fetches data from HealthAssist API
+    - Compares with existing readings in database
+    - Creates new readings or updates existing ones
+    - Returns sync status and statistics
+    """
+    
+    # Validate input: at least one identifier must be provided
+    if not request.patient_id and not request.imei_number:
+        raise HTTPException(
+            status_code=400,
+            detail="Either patient_id or imei_number must be provided"
+        )
+    
+    # Find patient
+    patient = None
+    if request.patient_id:
+        patient = db_session.query(models.Patient).filter(
+            models.Patient.id == request.patient_id
+        ).first()
+    elif request.imei_number:
+        patient = db_session.query(models.Patient).filter(
+            models.Patient.imei_number == request.imei_number
+        ).first()
+    
+    if not patient:
+        raise HTTPException(
+            status_code=404,
+            detail=f"Patient not found with provided {'patient_id' if request.patient_id else 'imei_number'}"
+        )
+    
+    # Check if patient has IMEI number
+    if not patient.imei_number:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Patient {patient.name} (ID: {patient.id}) does not have an IMEI number configured"
+        )
+    
+    # Calculate date range: 1 month ago to today
+    end_date = _date.today()
+    start_date = end_date - timedelta(days=30)
+    
+    # Call HealthAssist API
+    healthassist_url = "https://healthassist.wellcaretoday.com/integrations/getHealthData.php"
+    
+    try:
+        response = requests.get(
+            healthassist_url,
+            params={
+                "start_date": start_date.strftime("%Y-%m-%d"),
+                "end_date": end_date.strftime("%Y-%m-%d"),
+                "imei": str(patient.imei_number)
+            },
+            timeout=30  # 30 second timeout
+        )
+        response.raise_for_status()
+        healthassist_data = response.json()
+        
+    except requests.exceptions.Timeout:
+        raise HTTPException(
+            status_code=504,
+            detail="HealthAssist API request timed out"
+        )
+    except requests.exceptions.RequestException as e:
+        logger.error(f"HealthAssist API error: {e}")
+        raise HTTPException(
+            status_code=502,
+            detail=f"Failed to fetch data from HealthAssist API: {str(e)}"
+        )
+    except ValueError as e:
+        logger.error(f"Invalid JSON response from HealthAssist: {e}")
+        raise HTTPException(
+            status_code=502,
+            detail="Invalid response format from HealthAssist API"
+        )
+    
+    # Process the response
+    if not healthassist_data or not isinstance(healthassist_data, list):
+        return schemas.HealthAssistSyncResponse(
+            status="up_to_date",
+            message="No new readings available from HealthAssist",
+            patient_id=patient.id,
+            patient_name=patient.name,
+            imei_number=patient.imei_number,
+            synced_dates=[],
+            new_readings_count=0,
+            updated_readings_count=0,
+            skipped_readings_count=0,
+            readings=[]
+        )
+    
+    # Track statistics
+    new_count = 0
+    updated_count = 0
+    skipped_count = 0
+    synced_dates = []
+    synced_readings = []
+    
+    for data_entry in healthassist_data:
+        try:
+            # Parse the date from HealthAssist data
+            # Assuming the API returns a 'date' field in format 'YYYY-MM-DD'
+            reading_date_str = data_entry.get("date") or data_entry.get("reading_date")
+            if not reading_date_str:
+                logger.warning(f"Skipping entry without date: {data_entry}")
+                skipped_count += 1
+                continue
+            
+            # Parse date string to datetime
+            reading_datetime = datetime.strptime(reading_date_str, "%Y-%m-%d")
+            
+            # Extract health metrics
+            readings_data = schemas.HMESReadingsData(
+                steps=data_entry.get("steps"),
+                heart_rate=data_entry.get("heart_rate") or data_entry.get("heartRate"),
+                blood_oxygen=data_entry.get("blood_oxygen") or data_entry.get("spo2") or data_entry.get("oxygen"),
+                sleep=data_entry.get("sleep")  # in hours
+            )
+            
+            # Check if reading already exists for this patient and date
+            existing_reading = db_session.query(models.HMESReading).filter(
+                models.HMESReading.patient_id == patient.id,
+                func.date(models.HMESReading.readings_date) == reading_datetime.date()
+            ).first()
+            
+            readings_json = _json.dumps(readings_data.dict())
+            
+            if existing_reading:
+                # Compare data
+                existing_data = _json.loads(existing_reading.readings)
+                new_data = readings_data.dict()
+                
+                if existing_data == new_data:
+                    # Data is identical, skip
+                    skipped_count += 1
+                    continue
+                else:
+                    # Update existing reading
+                    existing_reading.readings = readings_json
+                    existing_reading.updated_at = datetime.utcnow()
+                    db_session.add(existing_reading)
+                    updated_count += 1
+                    synced_dates.append(reading_datetime.date())
+                    
+                    # Prepare for response
+                    existing_reading.readings = new_data
+                    synced_readings.append(existing_reading)
+            else:
+                # Create new reading
+                new_reading = models.HMESReading(
+                    org_id=patient.org_id,
+                    patient_id=patient.id,
+                    readings_date=reading_datetime,
+                    readings=readings_json
+                )
+                db_session.add(new_reading)
+                new_count += 1
+                synced_dates.append(reading_datetime.date())
+                
+                # Prepare for response (need to flush to get ID)
+                db_session.flush()
+                new_reading.readings = readings_data.dict()
+                synced_readings.append(new_reading)
+                
+        except Exception as e:
+            logger.error(f"Error processing HealthAssist entry: {e}, Data: {data_entry}")
+            skipped_count += 1
+            continue
+    
+    # Commit all changes
+    try:
+        db_session.commit()
+    except Exception as e:
+        db_session.rollback()
+        logger.error(f"Database commit failed: {e}")
+        raise HTTPException(
+            status_code=500,
+            detail=f"Failed to save readings to database: {str(e)}"
+        )
+    
+    # Determine status
+    if new_count == 0 and updated_count == 0:
+        status = "up_to_date"
+        message = "All readings are already in sync"
+    elif skipped_count > 0 and (new_count > 0 or updated_count > 0):
+        status = "partial"
+        message = f"Synced {new_count + updated_count} readings, skipped {skipped_count}"
+    else:
+        status = "success"
+        message = f"Successfully synced {new_count + updated_count} readings"
+    
+    return schemas.HealthAssistSyncResponse(
+        status=status,
+        message=message,
+        patient_id=patient.id,
+        patient_name=patient.name,
+        imei_number=patient.imei_number,
+        synced_dates=sorted(set(synced_dates)),
+        new_readings_count=new_count,
+        updated_readings_count=updated_count,
+        skipped_readings_count=skipped_count,
+        readings=None  # Don't return readings in response to keep it lightweight
+    )
+
