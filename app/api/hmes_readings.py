@@ -640,9 +640,15 @@ def sync_healthassist_data(
                     updated_count += 1
                     synced_dates.append(reading_date)
                     
-                    # Prepare for response
-                    existing_reading.readings = new_data
-                    synced_readings.append(existing_reading)
+                    # Add to response list (create a copy for response)
+                    response_reading = models.HMESReading(
+                        id=existing_reading.id,
+                        org_id=existing_reading.org_id,
+                        patient_id=existing_reading.patient_id,
+                        readings_date=existing_reading.readings_date,
+                        readings=new_data
+                    )
+                    synced_readings.append(response_reading)
             else:
                 # Create new reading
                 new_reading = models.HMESReading(
@@ -655,10 +661,18 @@ def sync_healthassist_data(
                 new_count += 1
                 synced_dates.append(reading_date)
                 
-                # Prepare for response (need to flush to get ID)
+                # Flush to get ID
                 db_session.flush()
-                new_reading.readings = readings_data.dict()
-                synced_readings.append(new_reading)
+                
+                # Add to response list (create a copy for response)
+                response_reading = models.HMESReading(
+                    id=new_reading.id,
+                    org_id=new_reading.org_id,
+                    patient_id=new_reading.patient_id,
+                    readings_date=new_reading.readings_date,
+                    readings=readings_data.dict()
+                )
+                synced_readings.append(response_reading)
                 
         except Exception as e:
             logger.error(f"Error processing HealthAssist reading for date {reading_date}: {e}")
