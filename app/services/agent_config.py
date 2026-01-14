@@ -8,7 +8,38 @@ AGENT_CONFIG = {
         "prompt": "You are a helpful AI nurse assisting a patient with HMES readings.",
         "personalized_greeting": False,
         "first_speak": False,
-        "send_sms_after_call": False
+        "send_sms_after_call": False,
+        "functions": [
+            {
+                "name": "get_weather",
+                "description": "Get current weather information for a specific location. Use this when the patient asks about weather, temperature, or outdoor conditions.",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "location": {
+                            "type": "string",
+                            "description": "City name, state, or zip code (e.g., 'New York', 'Miami, FL', '10001')"
+                        }
+                    },
+                    "required": ["location"]
+                }
+            },
+            {
+                "name": "get_horoscope",
+                "description": "Get daily horoscope for a zodiac sign. Use this when the patient asks about their horoscope or daily zodiac reading.",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "sign": {
+                            "type": "string",
+                            "description": "Zodiac sign (aries, taurus, gemini, cancer, leo, virgo, libra, scorpio, sagittarius, capricorn, aquarius, pisces)",
+                            "enum": ["aries", "taurus", "gemini", "cancer", "leo", "virgo", "libra", "scorpio", "sagittarius", "capricorn", "aquarius", "pisces"]
+                        }
+                    },
+                    "required": ["sign"]
+                }
+            }
+        ]
     },
     "wellcare_marketing": {
         "dynamic_handler": "marketing_handler",
