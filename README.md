@@ -22,6 +22,13 @@ Run the database migration once:
 python -m scripts.migrate_scheduler_mvp
 ```
 
+For an older SQLite database, run the additive core-schema migration instead.
+It creates a timestamped backup and adds all missing core tables and columns:
+
+```bash
+python -m scripts.migrate_schema_additive
+```
+
 For local development, start Temporal, the API, and the worker in separate terminals:
 
 ```bash
