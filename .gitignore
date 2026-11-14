@@ -1,7 +1,9 @@
 venv
+.venv/
 .env
 annie.db
 annie.db.bak
+todo.db
 sites-enabled
 sites-enabled/
 nohup.out

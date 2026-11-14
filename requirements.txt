@@ -6,3 +6,8 @@ pydantic
 openai
 python-dotenv
 requests
+email-validator
+python-multipart
+pandas
+bcrypt
+temporalio

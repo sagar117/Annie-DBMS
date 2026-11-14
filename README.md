@@ -12,3 +12,24 @@ Quick run:
 
 Note: If you already have an existing annie.db, run:
   sqlite3 ./annie.db "ALTER TABLE calls ADD COLUMN twilio_call_sid TEXT;" 
+# Annie Backend
+
+## Temporal scheduler (MVP)
+
+Run the database migration once:
+
+```bash
+python -m scripts.migrate_scheduler_mvp
+```
+
+For local development, start Temporal, the API, and the worker in separate terminals:
+
+```bash
+temporal server start-dev
+uvicorn app.main:app --reload --port 8001
+python -m app.temporal.worker
+```
+
+Temporal configuration defaults to `localhost:7233`, namespace `default`, and task
+queue `annie-scheduler`. Override these with `TEMPORAL_ADDRESS`,
+`TEMPORAL_NAMESPACE`, and `TEMPORAL_TASK_QUEUE`.

@@ -7,7 +7,7 @@ AGENT_CONFIG = {
         "temperature": 0.4,
         "prompt": "You are a helpful AI nurse assisting a patient with HMES readings.",
         "personalized_greeting": False,
-        "first_speak": False,
+        "first_speak": True,
         "send_sms_after_call": False,
         "functions": [
             {
@@ -56,7 +56,7 @@ AGENT_CONFIG = {
         "temperature": 0.4,
         "prompt": "You are a helpful AI nurse assisting a patient with RPM.",
         "personalized_greeting": False,
-        "first_speak": False,
+        "first_speak": True,
         "send_sms_after_call": False,
         "functions": [
             {

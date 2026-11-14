@@ -30,6 +30,7 @@ from app.api import emergency
 from app.api import reports
 from app.api import todo
 from app.api import users
+from app.api import scheduler
 app.include_router(patients_import.router)
 app.include_router(auth.router)
 app.include_router(email_transcripts.router)  # include router
@@ -37,6 +38,7 @@ app.include_router(emergency.router)
 app.include_router(reports.router)
 app.include_router(todo.router)
 app.include_router(users.router)
+app.include_router(scheduler.router)
 
 
 # CORS (adjust allowed_origins for production)

@@ -146,13 +146,20 @@ class SchedulerSetting(Base):
     __tablename__ = "scheduler_setting"
     id = Column(Integer, primary_key=True, index=True)
     org_id = Column(Integer, ForeignKey("organizations.id"), nullable=False, unique=True)
-    # Store hours in EST local as integer hours (0-23)
+    # Legacy hour fields retained for compatibility.
     start_time = Column(Integer, nullable=True)
     end_time = Column(Integer, nullable=True)
-    # callback interval in minutes
     callback_interval = Column(Integer, nullable=True)
+    timezone = Column(String, nullable=False, default="UTC")
+    days_of_week = Column(String, nullable=False, default="1,2,3,4,5")
+    local_time = Column(String, nullable=False, default="09:00")
+    agent = Column(String, nullable=False, default="annie_RPM")
+    patient_scope = Column(String, nullable=False, default="all")
+    call_spacing_seconds = Column(Integer, nullable=False, default=30)
+    temporal_schedule_id = Column(String, nullable=True)
     enabled = Column(Boolean, default=True)
     created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
     # optional relationship not strictly required
     # org = relationship("Organization", back_populates="scheduler_setting")

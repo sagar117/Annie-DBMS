@@ -1,6 +1,7 @@
 from pydantic import BaseModel, EmailStr, ConfigDict
 from typing import Optional, List, Dict, Any, Union
 from datetime import datetime, date
+from pydantic import field_validator
 
 # User Schemas
 class UserCreate(BaseModel):
@@ -42,6 +43,42 @@ class OrgOut(BaseModel):
     email: Optional[EmailStr] = None
 
     model_config = ConfigDict(from_attributes=True)
+
+class SchedulerSettingUpdate(BaseModel):
+    timezone: str = "UTC"
+    days_of_week: List[int] = [1, 2, 3, 4, 5]
+    local_time: str = "09:00"
+    agent: str = "annie_RPM"
+    patient_scope: str = "all"
+    call_spacing_seconds: int = 30
+    enabled: bool = True
+
+    @field_validator("days_of_week")
+    @classmethod
+    def validate_days(cls, value: List[int]):
+        if not value or any(day < 0 or day > 6 for day in value):
+            raise ValueError("days_of_week must contain values from 0 (Sunday) to 6 (Saturday)")
+        return sorted(set(value))
+
+    @field_validator("local_time")
+    @classmethod
+    def validate_time(cls, value: str):
+        datetime.strptime(value, "%H:%M")
+        return value
+
+    @field_validator("patient_scope")
+    @classmethod
+    def validate_scope(cls, value: str):
+        if value not in {"all", "pending"}:
+            raise ValueError("patient_scope must be all or pending")
+        return value
+
+    @field_validator("call_spacing_seconds")
+    @classmethod
+    def validate_spacing(cls, value: int):
+        if value < 0 or value > 3600:
+            raise ValueError("call_spacing_seconds must be between 0 and 3600")
+        return value
 
 class PatientCreate(BaseModel):
     org_id: int
