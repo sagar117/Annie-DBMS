@@ -13,6 +13,7 @@ from sqlalchemy import inspect, text
 load_dotenv()
 
 from app import models  # noqa: E402,F401 - registers core tables
+from app import models_user  # noqa: E402,F401 - registers users table
 from app.db import Base, engine  # noqa: E402
 
 
