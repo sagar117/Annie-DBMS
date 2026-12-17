@@ -385,7 +385,7 @@ async def bridge_ws(ws, path_arg: str = None):
     greeting_text = "Hello"
     dynamic_prefix = ""
     if agent == "loantap_emi":
-        greeting_text = "Hello, this is Annie, an automated assistant calling on behalf of LoanTap."
+        greeting_text = "Hello, this is Annie, an automated assistant calling on behalf of Loan Tap."
         if patient and patient.name:
             dynamic_prefix = f"Intended recipient: {patient.name}. Use only to confirm the recipient.\n\n"
     elif personalized_greeting and patient:
