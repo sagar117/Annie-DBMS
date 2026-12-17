@@ -384,7 +384,11 @@ async def bridge_ws(ws, path_arg: str = None):
 
     greeting_text = "Hello"
     dynamic_prefix = ""
-    if personalized_greeting and patient:
+    if agent == "loantap_emi":
+        greeting_text = "Hello, this is Annie, an automated assistant calling on behalf of LoanTap."
+        if patient and patient.name:
+            dynamic_prefix = f"Intended recipient: {patient.name}. Use only to confirm the recipient.\n\n"
+    elif personalized_greeting and patient:
         fname = _first_name(getattr(patient, "name", None)) or getattr(patient, "name", None)
         if fname:
             greeting_text = f"Hello {fname}"
@@ -783,9 +787,11 @@ async def bridge_ws(ws, path_arg: str = None):
                 agent["speak"]["provider"].update(version="v2", model="flux-anjali-hi")
                 agent["think"]["prompt"] += (
                     "\nSpeak in polite, conversational Hindi. Use Devanagari for spoken replies "
-                    "and preserve the program's instructions, clinical values, and units."
+                    "and preserve the program's instructions, numerical values, and units."
                 )
                 greeting_text = "नमस्ते, मैं ऐनी हूँ।"
+                if agent == "loantap_emi":
+                    greeting_text = "नमस्ते, मैं ऐनी हूँ, लोनटैप की ओर से कॉल कर रही एक स्वचालित सहायक।"
 
             # Add functions if defined in agent config (weather, horoscope, etc.)
             agent_functions = agent_config.get("functions")
