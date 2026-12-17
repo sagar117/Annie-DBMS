@@ -101,7 +101,7 @@ class PatientUpdate(BaseModel):
     imei_number: Optional[int] = None
 
 class PatientOut(BaseModel):
-    preferred_language: Optional[Literal["en", "hi"]] = None
+    preferred_language: Optional[Literal["en", "hi", "hinglish"]] = None
     id: int
     org_id: int
     patient_id: str

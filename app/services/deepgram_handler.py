@@ -757,7 +757,8 @@ async def bridge_ws(ws, path_arg: str = None):
         except Exception as e:
             print(f"[persist_call_end_time_and_duration] failed: {e}")
 
-    speaks_hindi = getattr(patient, "preferred_language", None) == "hi"
+    preferred_language = getattr(patient, "preferred_language", None)
+    speaks_hinglish = preferred_language == "hinglish"
 
     # --- Connect to Deepgram and run bridge tasks ---
     try:
@@ -780,10 +781,10 @@ async def bridge_ws(ws, path_arg: str = None):
                 },
             }
 
-            if speaks_hindi:
+            if preferred_language in ("hi", "hinglish"):
                 agent = config_message["agent"]
                 agent["language"] = "hi"
-                agent["listen"]["provider"]["language"] = "hi"
+                agent["listen"]["provider"]["language"] = "multi" if speaks_hinglish else "hi"
                 agent["speak"]["provider"].update(version="v2", model="flux-anjali-hi")
                 agent["think"]["prompt"] += (
                     "\nSpeak in polite, conversational Hindi. Use Devanagari for spoken replies "
@@ -792,6 +793,15 @@ async def bridge_ws(ws, path_arg: str = None):
                 greeting_text = "नमस्ते, मैं ऐनी हूँ।"
                 if agent == "loantap_emi":
                     greeting_text = "नमस्ते, मैं ऐनी हूँ, लोनटैप की ओर से कॉल कर रही एक स्वचालित सहायक।"
+                if speaks_hinglish:
+                    agent["think"]["prompt"] += (
+                        "\nUse natural Hinglish: Hindi sentence structure with familiar English terms "
+                        "where appropriate, such as EMI, payment, and due date. Write the spoken output "
+                        "in Devanagari, including phonetic spellings such as ईएमआई and पेमेंट, "
+                        "for the Hindi voice. Understand callers who switch between Hindi and English."
+                    )
+                    if agent == "loantap_emi":
+                        greeting_text = "नमस्ते, मैं ऐनी हूँ, लोनटैप की ऑटोमेटेड असिस्टेंट।"
 
             # Add functions if defined in agent config (weather, horoscope, etc.)
             agent_functions = agent_config.get("functions")
