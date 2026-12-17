@@ -35,6 +35,7 @@ class Patient(Base):
     dob = Column(DateTime, nullable=True)
     email = Column(String, nullable=True, index=True)  # <-- NEW
     imei_number = Column(Integer, nullable=True)
+    preferred_language = Column(String, nullable=True)
 
     emergency_flag = Column(Integer, default=0)
     last_emergency_at = Column(DateTime, nullable=True)

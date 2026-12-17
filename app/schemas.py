@@ -1,5 +1,5 @@
 from pydantic import BaseModel, EmailStr, ConfigDict
-from typing import Optional, List, Dict, Any, Union
+from typing import Optional, List, Dict, Any, Union, Literal
 from datetime import datetime, date
 from pydantic import field_validator
 
@@ -101,6 +101,7 @@ class PatientUpdate(BaseModel):
     imei_number: Optional[int] = None
 
 class PatientOut(BaseModel):
+    preferred_language: Optional[Literal["en", "hi"]] = None
     id: int
     org_id: int
     patient_id: str

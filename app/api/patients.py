@@ -150,6 +150,10 @@ def update_patient(patient_id: int, payload: Dict[str, Any], db_session: Session
             raise HTTPException(status_code=400, detail="Another patient with the same phone number already exists in the organization")
 
     allowed = {"patient_id", "name","fname","lname", "phone", "dob","address","email", "caregiver_name", "caregiver_email", "caregiver_phone","imei_number"}
+    if "preferred_language" in payload:
+        if payload["preferred_language"] not in ("en", "hi"):
+            raise HTTPException(status_code=422, detail="Preferred language must be en or hi")
+        allowed.add("preferred_language")
     updated = False
     for k, v in payload.items():
         if k in allowed:

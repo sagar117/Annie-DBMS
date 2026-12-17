@@ -753,6 +753,8 @@ async def bridge_ws(ws, path_arg: str = None):
         except Exception as e:
             print(f"[persist_call_end_time_and_duration] failed: {e}")
 
+    speaks_hindi = getattr(patient, "preferred_language", None) == "hi"
+
     # --- Connect to Deepgram and run bridge tasks ---
     try:
         async with sts_connect() as sts_ws:
@@ -773,6 +775,17 @@ async def bridge_ws(ws, path_arg: str = None):
                     "speak": {"provider": {"type": "deepgram", "model": "aura-2-thalia-en"}},
                 },
             }
+
+            if speaks_hindi:
+                agent = config_message["agent"]
+                agent["language"] = "hi"
+                agent["listen"]["provider"]["language"] = "hi"
+                agent["speak"]["provider"].update(version="v2", model="flux-anjali-hi")
+                agent["think"]["prompt"] += (
+                    "\nSpeak in polite, conversational Hindi. Use Devanagari for spoken replies "
+                    "and preserve the program's instructions, clinical values, and units."
+                )
+                greeting_text = "नमस्ते, मैं ऐनी हूँ।"
 
             # Add functions if defined in agent config (weather, horoscope, etc.)
             agent_functions = agent_config.get("functions")
